@@ -28,6 +28,11 @@ from subsystems.self_model.history import AutobiographicalHistory
 from subsystems.drives.base_drives import BaseDrives
 from subsystems.drives.regulation import HomeostaticRegulation
 
+# Perception Subsystems
+from subsystems.perception.sensors import SensoryAbstractionLayer
+from subsystems.perception.integration import MultiModalIntegration
+from subsystems.perception.world_model import WorldModel
+from subsystems.perception.prediction import PredictiveProcessing
 
 console = Console()
 
@@ -71,6 +76,12 @@ class HumanAgent:
         self.history = AutobiographicalHistory()
         self.base_drives = BaseDrives()
         self.regulator = HomeostaticRegulation()
+        
+        # Initialize Phase 4 Subsystems
+        self.sensory_abstraction = SensoryAbstractionLayer()
+        self.multimodal_integration = MultiModalIntegration()
+        self.world_model = WorldModel()
+        self.predictive_processing = PredictiveProcessing()
         
         console.print(Panel.fit(
             f"[bold cyan]{self.config.agent_name}[/bold cyan]\n"
@@ -173,23 +184,46 @@ class HumanAgent:
         return state
     
     async def _perceive(self, state: dict) -> dict:
-        """Perceive environment and internal state."""
+        """Gather and process sensory input."""
         console.print("[dim]👁️  Perceiving...[/dim]")
         
-        # 1. External Perception (Browser)
-        if self.browser._initialized:
-            browser_info = await self.browser.get_page_metadata()
-            state["browser_state"] = browser_info
-            
-            # If we have a page, get summary content
-            if self.browser.page:
-                content = await self.browser.get_page_content()
-                state["sensory_input"]["browser_content"] = content[:1000]
+        # Create an AgentState to pass around
+        astate = AgentState(
+            energy=state.get("energy", 1.0),
+            sensory_input=state.get("sensory_input", {})
+        )
         
-        # 2. Internal Perception (already in state from regulate_body)
-        sensory = state.setdefault("sensory_input", {})
-        sensory["energy"] = state.get("energy", 1.0)
-        sensory["iteration"] = state.get("iteration", 0)
+        # 1. Gather raw data (already partly done via browser last_outcome or mock input)
+        # But we ensure it's in the state as sensory_input
+        if not astate.sensory_input:
+            astate.sensory_input = {"browser_content": "Waiting for observation."}
+            
+        # 2. Abstract sensory features
+        sensory_updates = await self.sensory_abstraction.process(astate)
+        for k, v in sensory_updates.items(): setattr(astate, k, v)
+        
+        # 3. Integrate into a gestalt
+        gestalt_updates = await self.multimodal_integration.process(astate)
+        for k, v in gestalt_updates.items(): setattr(astate, k, v)
+        
+        # 4. Update world model
+        world_updates = await self.world_model.process(astate)
+        for k, v in world_updates.items(): setattr(astate, k, v)
+            
+        # 5. Generate predictions and errors
+        pred_updates = await self.predictive_processing.process(astate)
+        for k, v in pred_updates.items(): setattr(astate, k, v)
+
+        # Update the main state dictionary
+        state["sensory_input"] = astate.sensory_input
+        state["abstracted_sensory_features"] = getattr(astate, "abstracted_sensory_features", {})
+        state["perceptual_gestalt"] = getattr(astate, "perceptual_gestalt", {})
+        state["world_model"] = getattr(astate, "world_model", {})
+        state["predictions"] = getattr(astate, "predictions", [])
+        state["prediction_error"] = getattr(astate, "prediction_error", 0.0)
+        
+        # Automatically adjust cognitive load based on surprise (prediction error)
+        state["cognitive_load"] = min(1.0, state.get("cognitive_load", 0.0) + state["prediction_error"] * 0.5)
         
         return state
     
@@ -265,12 +299,16 @@ class HumanAgent:
         
         # Prepare context for thinking
         working_context = self.working_memory.get_context_string()
+        world_summary = str(state.get("world_model", {}))
+        gestalt = str(state.get("perceptual_gestalt", {}))
         
         context = f"""
 Goals: {state.get('goals', [])}
 Drives: {state.get('drives', {})}
 Energy: {state.get('energy', 1.0):.2f}
-Sensory Input: {state.get('sensory_input', {})}
+Perceptual Gestalt: {gestalt}
+World Model Focus: {world_summary}
+Prediction Error (Surprise): {state.get('prediction_error', 0.0):.2f}
 Recent Memory Context: {working_context}
 Last Action: {state.get('last_action', {})}
 Last Outcome: {state.get('last_outcome', {})}

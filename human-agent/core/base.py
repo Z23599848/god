@@ -4,7 +4,7 @@ All subsystems inherit from these to ensure consistent interfaces.
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, List
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -20,9 +20,15 @@ class AgentState:
     iteration: int = 0
     timestamp: datetime = field(default_factory=datetime.now)
     
-    # Perception
-    sensory_input: Dict[str, Any] = field(default_factory=dict)
-    world_model: Dict[str, Any] = field(default_factory=dict)
+    # Phase 4 Perception
+    sensory_input: Dict[str, Any] = None
+    abstracted_sensory_features: Dict[str, Any] = None
+    perceptual_gestalt: Dict[str, Any] = None
+    world_model: Dict[str, Any] = None
+    predictions: List[Dict[str, Any]] = None
+    prediction_error: float = 0.0
+    
+    # Phase 8 Emotionsry=dict)
     browser_state: Dict[str, Any] = field(default_factory=dict)  # url, title, content, etc.
     
     # Self & Identity
