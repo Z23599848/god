@@ -1,0 +1,445 @@
+"""
+Main human-like agent implementation using LangGraph.
+This is the core cognitive loop that coordinates all subsystems.
+"""
+
+from typing import Annotated, TypedDict
+from langgraph.graph import StateGraph, START, END
+from langgraph.checkpoint.memory import MemorySaver
+from rich.console import Console
+from rich.panel import Panel
+
+from core.config import get_config
+from core.base import AgentState
+from langchain_ollama import ChatOllama
+from subsystems.browser import BrowserAgent
+
+
+console = Console()
+
+
+class HumanAgent:
+    """
+    Human-like autonomous agent with continuous cognitive processing.
+    
+    Architecture:
+        - Built on LangGraph for durable, stateful execution
+        - Parallel subsystems (perception, memory, drives, emotion, etc.)
+        - Continuous loop with rest/consolidation cycles
+    """
+    
+    def __init__(self):
+        self.config = get_config()
+        self.graph = self._build_graph()
+        self.checkpointer = MemorySaver()
+        self.compiled_graph = None
+        
+        # Initialize Subsystems
+        self.llm = ChatOllama(
+            model=self.config.llm.default_model,
+            base_url=self.config.llm.ollama_base_url,
+            temperature=self.config.llm.temperature
+        )
+        self.browser = BrowserAgent(
+            headless=True,
+            executable_path="/usr/bin/brave-browser"
+        )
+        
+        console.print(Panel.fit(
+            f"[bold cyan]{self.config.agent_name}[/bold cyan]\n"
+            f"Initializing cognitive architecture...",
+            title="🧠 Human-Like Agent"
+        ))
+    
+    def _build_graph(self) -> StateGraph:
+        """
+        Build the cognitive architecture as a LangGraph StateGraph.
+        
+        The graph structure represents the continuous cognitive loop:
+        1. Regulate body/homeostasis
+        2. Perceive (external + internal)
+        3. Update memory
+        4. Update self-model
+        5. Update drives & goals
+        6. Allocate attention
+        7. Think & simulate
+        8. Decide
+        9. Act
+        10. Learn from feedback
+        11. Reflect
+        12. Regulate emotions
+        13. Check if rest needed
+        """
+        
+        # Create the state graph
+        graph = StateGraph(dict)  # We'll use dict for now, proper TypedDict later
+        
+        # Add nodes for each subsystem
+        graph.add_node("regulate_body", self._regulate_body)
+        graph.add_node("perceive", self._perceive)
+        graph.add_node("update_memory", self._update_memory)
+        graph.add_node("update_self", self._update_self)
+        graph.add_node("update_drives", self._update_drives)
+        graph.add_node("allocate_attention", self._allocate_attention)
+        graph.add_node("think", self._think)
+        graph.add_node("decide", self._decide)
+        graph.add_node("act", self._act)
+        graph.add_node("learn", self._learn)
+        graph.add_node("reflect", self._reflect)
+        graph.add_node("regulate_emotions", self._regulate_emotions)
+        graph.add_node("check_rest", self._check_rest)
+        
+        # Build the flow (sequential for now, will parallelize later)
+        graph.add_edge(START, "regulate_body")
+        graph.add_edge("regulate_body", "perceive")
+        graph.add_edge("perceive", "update_memory")
+        graph.add_edge("update_memory", "update_self")
+        graph.add_edge("update_self", "update_drives")
+        graph.add_edge("update_drives", "allocate_attention")
+        graph.add_edge("allocate_attention", "think")
+        graph.add_edge("think", "decide")
+        graph.add_edge("decide", "act")
+        graph.add_edge("act", "learn")
+        graph.add_edge("learn", "reflect")
+        graph.add_edge("reflect", "regulate_emotions")
+        graph.add_edge("regulate_emotions", "check_rest")
+        
+        # Conditional edge: rest or continue
+        graph.add_conditional_edges(
+            "check_rest",
+            self._should_rest,
+            {
+                "rest": "rest",
+                "continue": "regulate_body",  # Loop back
+                "end": END
+            }
+        )
+        
+        graph.add_node("rest", self._rest)
+        graph.add_edge("rest", "regulate_body")  # After rest, continue
+        
+        return graph
+    
+    # ==================== Subsystem Nodes ====================
+    # These are placeholder implementations that will be replaced
+    # with actual subsystem logic in later phases
+    
+    def _regulate_body(self, state: dict) -> dict:
+        """Regulate physiological state and homeostasis."""
+        console.print("[dim]⚡ Regulating body...[/dim]")
+        
+        # Update iteration and timestamp
+        state["iteration"] = state.get("iteration", 0) + 1
+        
+        # 1. Energy Decay
+        # Base decay + factor for cognitive load
+        base_decay = 0.01
+        load_factor = state.get("cognitive_load", 0.0) * 0.02
+        state["energy"] = max(0.0, state.get("energy", 1.0) - (base_decay + load_factor))
+        
+        # 2. Cognitive Load Normalization
+        # Slowly decrease cognitive load over time if not thinking
+        state["cognitive_load"] = max(0.0, state.get("cognitive_load", 0.0) - 0.05)
+        
+        # 3. Arousal Homeostasis
+        # Arousal tends towards baseline (0.5)
+        current_arousal = state.get("arousal", 0.5)
+        state["arousal"] = current_arousal + (0.5 - current_arousal) * 0.1
+        
+        return state
+    
+    async def _perceive(self, state: dict) -> dict:
+        """Perceive environment and internal state."""
+        console.print("[dim]👁️  Perceiving...[/dim]")
+        
+        # 1. External Perception (Browser)
+        if self.browser._initialized:
+            browser_info = await self.browser.get_page_metadata()
+            state["browser_state"] = browser_info
+            
+            # If we have a page, get summary content
+            if self.browser.page:
+                content = await self.browser.get_page_content()
+                state["sensory_input"]["browser_content"] = content[:1000]
+        
+        # 2. Internal Perception (already in state from regulate_body)
+        sensory = state.setdefault("sensory_input", {})
+        sensory["energy"] = state.get("energy", 1.0)
+        sensory["iteration"] = state.get("iteration", 0)
+        
+        return state
+    
+    async def _update_memory(self, state: dict) -> dict:
+        """Store current experience in memory."""
+        console.print("[dim]🧠 Updating memory...[/dim]")
+        # Phase 2 will implement vector DB storage
+        return state
+    
+    async def _update_self(self, state: dict) -> dict:
+        """Update self-model based on experiences."""
+        console.print("[dim]🪞 Updating self-model...[/dim]")
+        return state
+    
+    async def _update_drives(self, state: dict) -> dict:
+        """Update drive levels and generate goals."""
+        console.print("[dim]🎯 Updating drives...[/dim]")
+        
+        drives = state.get("drives", {"curiosity": 0.5, "security": 0.5, "social": 0.5})
+        
+        # Homeostatic Drive Calculation
+        # 1. Security increases as energy decreases
+        energy = state.get("energy", 1.0)
+        drives["security"] = min(1.0, drives.get("security", 0.5) + (1.0 - energy) * 0.1)
+        
+        # 2. Curiosity increases over time if not exploring
+        drives["curiosity"] = min(1.0, drives.get("curiosity", 0.5) + 0.05)
+        
+        state["drives"] = drives
+        
+        # Determine if we need new goals based on high drives
+        if drives["security"] > 0.8 and not any(g.get("type") == "rest" for g in state.get("goals", [])):
+            state["goals"].append({"type": "rest", "priority": drives["security"], "description": "Need to restore energy"})
+            console.print("[yellow]🎯 New Goal: Rest (Security drive high)[/yellow]")
+            
+        return state
+    
+    async def _think(self, state: dict) -> dict:
+        """Generate thoughts and simulate futures using LLM."""
+        console.print("[cyan]💭 Thinking...[/cyan]")
+        
+        # Prepare context for thinking
+        context = f"""
+Goals: {state.get('goals', [])}
+Drives: {state.get('drives', {})}
+Energy: {state.get('energy', 1.0):.2f}
+Sensory Input: {state.get('sensory_input', {})}
+Last Action: {state.get('last_action', {})}
+Last Outcome: {state.get('last_outcome', {})}
+"""
+        thought_prompt = f"""You are a human-like autonomous agent.
+Current State: {context}
+
+Generate a concise internal thought (1-2 sentences) about your current situation and what you should prioritize.
+"""
+        
+        try:
+            response = await self.llm.ainvoke([
+                {"role": "system", "content": "You are the thinking component of an autonomous agent."},
+                {"role": "user", "content": thought_prompt}
+            ])
+            thought = response.content.strip()
+            state["last_thought"] = thought
+            state["thoughts"] = state.get("thoughts", []) + [thought]
+            console.print(f"  💡 Thought: [green]{thought}[/green]")
+        except Exception as e:
+            console.print(f"  ❌ Thinking failed: {e}")
+            state["last_thought"] = "I need to focus and continue my mission."
+            
+        return state
+
+    async def _decide(self, state: dict) -> dict:
+        """Make decision about what action to take using LLM."""
+        console.print("[cyan]⚖️  Deciding...[/cyan]")
+        
+        thought = state.get("last_thought", "")
+        
+        decision_prompt = f"""Based on your current thought: "{thought}"
+And your energy: {state.get('energy', 1.0):.2f}
+
+Select ONE action from these available types:
+1. explore: <description> (e.g., browse a URL)
+2. learn: <topic> (summarize something)
+3. rest: None
+4. reflect: None
+
+Respond with ONLY a JSON object: {{"type": "action_type", "target": "optional_target"}}
+"""
+        
+        try:
+            response = await self.llm.ainvoke([
+                {"role": "system", "content": "You are the decision-making component. Respond with valid JSON only."},
+                {"role": "user", "content": decision_prompt}
+            ])
+            import json
+            # Clean response for JSON parsing
+            clean_content = response.content.strip()
+            if "```json" in clean_content:
+                clean_content = clean_content.split("```json")[1].split("```")[0].strip()
+            
+            decision = json.loads(clean_content)
+            state["current_decision"] = decision
+            console.print(f"  🎯 Decision: [yellow]{decision.get('type')}[/yellow]")
+        except Exception as e:
+            console.print(f"  ❌ Decision failed: {e}")
+            state["current_decision"] = {"type": "explore", "target": "https://www.google.com"}
+            
+        return state
+
+    async def _act(self, state: dict) -> dict:
+        """Execute chosen action including browser interactions."""
+        console.print("[cyan]🏃 Acting...[/cyan]")
+        
+        decision = state.get("current_decision", {})
+        action_type = decision.get("type", "none")
+        target = decision.get("target")
+        
+        console.print(f"  → Executing: [bold]{action_type}[/bold] on [dim]{target}[/dim]")
+        
+        outcome = {"success": True, "details": ""}
+        
+        try:
+            if action_type == "explore" and target:
+                if target.startswith("http"):
+                    await self.browser.initialize()
+                    res = await self.browser.navigate(target)
+                    outcome["details"] = f"Navigated to {target}: {res.get('title')}"
+                else:
+                    outcome["details"] = f"Explored non-URL target: {target}"
+            elif action_type == "rest":
+                state["needs_rest"] = True
+                outcome["details"] = "Preparing to rest"
+            else:
+                outcome["details"] = f"Executed {action_type}"
+                
+            console.print(f"  ✓ Outcome: [green]{outcome['details']}[/green]")
+        except Exception as e:
+            outcome = {"success": False, "error": str(e)}
+            console.print(f"  ❌ Action failed: {e}")
+            
+        state["last_action"] = decision
+        state["last_outcome"] = outcome
+        
+        return state
+    
+    async def _learn(self, state: dict) -> dict:
+        """Learn from action outcomes."""
+        console.print("[dim]📚 Learning...[/dim]")
+        outcome = state.get("last_outcome", {})
+        if outcome.get("success"):
+            console.print("  [green]✓ Successful outcome recorded[/green]")
+        else:
+            console.print(f"  [red]✗ Failure recorded: {outcome.get('error')}[/red]")
+        return state
+    
+    async def _reflect(self, state: dict) -> dict:
+        """Meta-cognitive reflection."""
+        console.print("[dim]🤔 Reflecting...[/dim]")
+        return state
+
+    async def _regulate_emotions(self, state: dict) -> dict:
+        """Regulate emotional state."""
+        console.print("[dim]❤️  Regulating emotions...[/dim]")
+        return state
+    
+    async def _allocate_attention(self, state: dict) -> dict:
+        """Determine what to focus on based on drives and thoughts."""
+        console.print("[dim]🔍 Allocating attention...[/dim]")
+        
+        # Simple attention logic for Phase 1
+        thought = state.get("last_thought", "")
+        if thought:
+            if "rest" in thought.lower() or "sleep" in thought.lower():
+                state["focus"] = {"type": "internal", "target": "homeostasis"}
+            elif "explore" in thought.lower() or "search" in thought.lower():
+                state["focus"] = {"type": "external", "target": "browser"}
+            else:
+                state["focus"] = {"type": "general", "target": "mission"}
+        else:
+            state["focus"] = {"type": "general", "target": "initialization"}
+            
+        return state
+    
+    async def _check_rest(self, state: dict) -> dict:
+        """Check if agent needs rest."""
+        energy = state.get("energy", 1.0)
+        state["needs_rest"] = energy < self.config.rest_threshold
+        
+        if state["needs_rest"]:
+            console.print("[yellow]😴 Energy low, need rest[/yellow]")
+        
+        return state
+    
+    async def _rest(self, state: dict) -> dict:
+        """Rest and consolidate memories."""
+        console.print("[bold green]💤 Resting and consolidating...[/bold green]")
+        
+        # Restore energy
+        state["energy"] = 1.0
+        state["needs_rest"] = False
+        
+        return state
+    
+    def _should_rest(self, state: dict) -> str:
+        """Decide whether to rest, continue, or end."""
+        
+        # Check if max iterations reached
+        if state.get("iteration", 0) >= self.config.max_iterations:
+            console.print("[bold red]⏹️  Max iterations reached[/bold red]")
+            return "end"
+        
+        # Check if rest needed
+        if state.get("needs_rest", False):
+            return "rest"
+        
+        # Continue the loop
+        return "continue"
+    
+    async def run(self, initial_state: dict = None, max_iterations: int = None):
+        """
+        Run the agent's cognitive loop.
+        
+        Args:
+            initial_state: Initial state dictionary (optional)
+            max_iterations: Override max iterations (optional)
+        """
+        
+        if max_iterations:
+            self.config.max_iterations = max_iterations
+        
+        # Compile the graph with checkpointing
+        if self.compiled_graph is None:
+            self.compiled_graph = self.graph.compile(checkpointer=self.checkpointer)
+        
+        # Initialize state
+        state = initial_state or {
+            "iteration": 0,
+            "energy": 1.0,
+            "cognitive_load": 0.0,
+            "arousal": 0.5,
+            "is_alive": True,
+            "needs_rest": False,
+            "drives": {"curiosity": 0.5, "security": 0.5, "social": 0.5},
+            "goals": []
+        }
+        
+        console.print(Panel.fit(
+            f"[bold green]Starting cognitive loop[/bold green]\n"
+            f"Max iterations: {self.config.max_iterations}\n"
+            f"Initial energy: {state['energy']:.2f}",
+            title="🚀 Launch"
+        ))
+        
+        # Run the graph
+        thread_config = {"configurable": {"thread_id": "human_agent_1"}}
+        
+        try:
+            async for event in self.compiled_graph.astream(state, thread_config):
+                # Event contains the state after each node
+                pass
+            
+            console.print(Panel.fit(
+                "[bold cyan]Agent loop completed[/bold cyan]",
+                title="✅ Complete"
+            ))
+            
+        except KeyboardInterrupt:
+            console.print(Panel.fit(
+                "[bold yellow]Agent interrupted by user[/bold yellow]",
+                title="⚠️  Interrupted"
+            ))
+        except Exception as e:
+            console.print(Panel.fit(
+                f"[bold red]Error: {e}[/bold red]",
+                title="❌ Error"
+            ))
+            raise

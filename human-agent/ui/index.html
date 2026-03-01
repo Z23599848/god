@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antigravity Agent UI</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div class="glass-container">
+        <header>
+            <div class="logo">
+                <span class="icon">🧠</span>
+                <h1>Antigravity</h1>
+            </div>
+            <div class="status-badge" id="global-status">Idle</div>
+        </header>
+
+        <main>
+            <section class="control-panel">
+                <div class="input-group">
+                    <input type="text" id="goal-input" placeholder="Set a specific goal (optional)..."
+                        class="glass-input">
+                    <button id="start-btn" class="primary-btn">Initialize Brain</button>
+                    <button id="stop-btn" class="danger-btn" disabled>Stop</button>
+                </div>
+            </section>
+
+            <section class="live-feed">
+                <div class="feed-header">
+                    <h2>Cognitive Stream</h2>
+                    <div class="spinner" id="spinner" style="display: none;"></div>
+                </div>
+                <div id="events" class="event-list">
+                    <!-- Events will appear here -->
+                    <div class="event-placeholder">System ready. Waiting for initialization...</div>
+                </div>
+
+                <div class="chat-input-area">
+                    <input type="text" id="user-input" placeholder="Message the agent..." class="glass-input" disabled>
+                    <button id="send-btn" class="secondary-btn" disabled>Send</button>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <div class="iteration-info">
+                Iteration: <span id="iter-count">0</span>
+            </div>
+            <div class="energy-info">
+                Energy: <span id="energy-bar">
+                    <div class="fill" style="width: 100%"></div>
+                </span>
+            </div>
+        </footer>
+    </div>
+    <script src="/static/app.js"></script>
+</body>
+
+</html>

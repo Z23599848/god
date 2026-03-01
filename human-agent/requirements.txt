@@ -1,0 +1,39 @@
+# Core Framework
+langgraph>=0.3.0
+langchain-core>=0.3.0
+langchain-openai>=0.2.0  # OpenAI provider
+langchain-ollama>=0.1.0  # Ollama provider for local LLM
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+python-dotenv>=1.0.0
+
+# Memory & Embeddings
+chromadb>=0.5.0
+numpy>=1.24.0
+
+# Async and Concurrency
+aiofiles>=23.0.0
+playwright>=1.40.0  # Browser automation
+
+# Graph Representations
+networkx>=3.0
+
+# Visualization
+matplotlib>=3.7.0
+plotly>=5.18.0
+rich>=13.0.0
+
+# Testing
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+hypothesis>=6.82.0
+
+# Development
+black>=23.0.0
+ruff>=0.1.0
+mypy>=1.5.0
+
+# Web Interface
+fastapi>=0.100.0
+uvicorn>=0.23.0
+websockets>=11.0.0
