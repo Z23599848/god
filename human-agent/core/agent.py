@@ -19,7 +19,14 @@ from subsystems.memory.short_term import ShortTermMemory
 from subsystems.memory.episodic import EpisodicMemory
 from subsystems.memory.semantic import SemanticMemory
 from subsystems.memory.procedural import ProceduralMemory
-from core.base import Experience
+from core.base import Experience, AgentState
+
+# Self-Model & Drive Subsystems
+from subsystems.self_model.identity import Identity
+from subsystems.self_model.capabilities import Capabilities
+from subsystems.self_model.history import AutobiographicalHistory
+from subsystems.drives.base_drives import BaseDrives
+from subsystems.drives.regulation import HomeostaticRegulation
 
 
 console = Console()
@@ -57,6 +64,13 @@ class HumanAgent:
         self.episodic_memory = EpisodicMemory()
         self.semantic_memory = SemanticMemory()
         self.procedural_memory = ProceduralMemory()
+        
+        # Initialize Phase 3 Subsystems
+        self.identity = Identity()
+        self.capabilities = Capabilities()
+        self.history = AutobiographicalHistory()
+        self.base_drives = BaseDrives()
+        self.regulator = HomeostaticRegulation()
         
         console.print(Panel.fit(
             f"[bold cyan]{self.config.agent_name}[/bold cyan]\n"
@@ -137,27 +151,24 @@ class HumanAgent:
     # These are placeholder implementations that will be replaced
     # with actual subsystem logic in later phases
     
-    def _regulate_body(self, state: dict) -> dict:
+    async def _regulate_body(self, state: dict) -> dict:
         """Regulate physiological state and homeostasis."""
         console.print("[dim]⚡ Regulating body...[/dim]")
         
-        # Update iteration and timestamp
-        state["iteration"] = state.get("iteration", 0) + 1
+        # Generate internal AgentState from dictionary
+        # In the future, the whole graph should use structured state
+        astate = AgentState(
+            iteration=state.get("iteration", 0),
+            energy=state.get("energy", 1.0),
+            cognitive_load=state.get("cognitive_load", 0.0),
+            arousal=state.get("arousal", 0.5)
+        )
         
-        # 1. Energy Decay
-        # Base decay + factor for cognitive load
-        base_decay = 0.01
-        load_factor = state.get("cognitive_load", 0.0) * 0.02
-        state["energy"] = max(0.0, state.get("energy", 1.0) - (base_decay + load_factor))
+        # Use HomeostaticRegulation subsystem
+        updates = await self.regulator.process(astate)
         
-        # 2. Cognitive Load Normalization
-        # Slowly decrease cognitive load over time if not thinking
-        state["cognitive_load"] = max(0.0, state.get("cognitive_load", 0.0) - 0.05)
-        
-        # 3. Arousal Homeostasis
-        # Arousal tends towards baseline (0.5)
-        current_arousal = state.get("arousal", 0.5)
-        state["arousal"] = current_arousal + (0.5 - current_arousal) * 0.1
+        state["iteration"] = astate.iteration + 1
+        state.update(updates)
         
         return state
     
@@ -211,28 +222,40 @@ class HumanAgent:
     async def _update_self(self, state: dict) -> dict:
         """Update self-model based on experiences."""
         console.print("[dim]🪞 Updating self-model...[/dim]")
+        
+        astate = AgentState(self_model=state.get("self_model", {}))
+        
+        # Sequentially process self-model components
+        id_updates = await self.identity.process(astate)
+        astate.self_model.update(id_updates.get("self_model", {}))
+        
+        cap_updates = await self.capabilities.process(astate)
+        astate.self_model.update(cap_updates.get("self_model", {}))
+        
+        hist_updates = await self.history.process(astate)
+        astate.self_model.update(hist_updates.get("self_model", {}))
+        
+        state["self_model"] = astate.self_model
         return state
     
     async def _update_drives(self, state: dict) -> dict:
         """Update drive levels and generate goals."""
         console.print("[dim]🎯 Updating drives...[/dim]")
         
-        drives = state.get("drives", {"curiosity": 0.5, "security": 0.5, "social": 0.5})
+        astate = AgentState(
+            energy=state.get("energy", 1.0),
+            drives=state.get("drives", {}),
+            goals=state.get("goals", [])
+        )
         
-        # Homeostatic Drive Calculation
-        # 1. Security increases as energy decreases
-        energy = state.get("energy", 1.0)
-        drives["security"] = min(1.0, drives.get("security", 0.5) + (1.0 - energy) * 0.1)
+        updates = await self.base_drives.process(astate)
         
-        # 2. Curiosity increases over time if not exploring
-        drives["curiosity"] = min(1.0, drives.get("curiosity", 0.5) + 0.05)
+        state["drives"] = updates.get("drives", {})
+        state["goals"] = updates.get("goals", [])
         
-        state["drives"] = drives
-        
-        # Determine if we need new goals based on high drives
-        if drives["security"] > 0.8 and not any(g.get("type") == "rest" for g in state.get("goals", [])):
-            state["goals"].append({"type": "rest", "priority": drives["security"], "description": "Need to restore energy"})
-            console.print("[yellow]🎯 New Goal: Rest (Security drive high)[/yellow]")
+        if updates.get("goals") and len(updates.get("goals")) > len(astate.goals):
+            latest = updates["goals"][-1]
+            console.print(f"[yellow]🎯 New Goal: {latest['type']} ({latest['description']})[/yellow]")
             
         return state
     
