@@ -14,6 +14,13 @@ from core.base import AgentState
 from langchain_ollama import ChatOllama
 from subsystems.browser import BrowserAgent
 
+# Memory Subsystems
+from subsystems.memory.short_term import ShortTermMemory
+from subsystems.memory.episodic import EpisodicMemory
+from subsystems.memory.semantic import SemanticMemory
+from subsystems.memory.procedural import ProceduralMemory
+from core.base import Experience
+
 
 console = Console()
 
@@ -44,6 +51,12 @@ class HumanAgent:
             headless=True,
             executable_path="/usr/bin/brave-browser"
         )
+        
+        # Initialize Memory Subsystems
+        self.working_memory = ShortTermMemory(capacity=self.config.memory.short_term_capacity)
+        self.episodic_memory = EpisodicMemory()
+        self.semantic_memory = SemanticMemory()
+        self.procedural_memory = ProceduralMemory()
         
         console.print(Panel.fit(
             f"[bold cyan]{self.config.agent_name}[/bold cyan]\n"
@@ -172,7 +185,27 @@ class HumanAgent:
     async def _update_memory(self, state: dict) -> dict:
         """Store current experience in memory."""
         console.print("[dim]🧠 Updating memory...[/dim]")
-        # Phase 2 will implement vector DB storage
+        
+        # 1. Update working memory with current sensory input
+        await self.working_memory.store(
+            data=state.get("sensory_input", {}),
+            metadata={"iteration": state.get("iteration")}
+        )
+        
+        # 2. Store full experience in episodic memory if an action was taken
+        last_action = state.get("last_action")
+        if last_action:
+            import datetime
+            exp = Experience(
+                timestamp=datetime.datetime.now(),
+                perception=state.get("sensory_input", {}),
+                action=last_action,
+                outcome=state.get("last_outcome", {}),
+                emotional_valence=0.0,  # Placeholder for Phase 8
+                importance=0.5          # Placeholder for focus/attention
+            )
+            await self.episodic_memory.store_experience(exp)
+            
         return state
     
     async def _update_self(self, state: dict) -> dict:
@@ -208,11 +241,14 @@ class HumanAgent:
         console.print("[cyan]💭 Thinking...[/cyan]")
         
         # Prepare context for thinking
+        working_context = self.working_memory.get_context_string()
+        
         context = f"""
 Goals: {state.get('goals', [])}
 Drives: {state.get('drives', {})}
 Energy: {state.get('energy', 1.0):.2f}
 Sensory Input: {state.get('sensory_input', {})}
+Recent Memory Context: {working_context}
 Last Action: {state.get('last_action', {})}
 Last Outcome: {state.get('last_outcome', {})}
 """
