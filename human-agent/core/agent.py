@@ -54,6 +54,11 @@ from subsystems.emotion.affect import AffectiveState
 from subsystems.emotion.regulation import EmotionRegulation
 from subsystems.emotion.mood import MoodModel
 
+# Language Subsystems
+from subsystems.language.nlu import NaturalLanguageUnderstanding
+from subsystems.language.nlg import NaturalLanguageGenerator
+from subsystems.language.dialogue import DialogueManager
+
 console = Console()
 
 class HumanAgent:
@@ -129,6 +134,11 @@ class HumanAgent:
         self.affective_state = AffectiveState()
         self.emotion_regulation = EmotionRegulation()
         self.mood_model = MoodModel()
+        
+        # Initialize Phase 9 Subsystems
+        self.nlu = NaturalLanguageUnderstanding()
+        self.nlg = NaturalLanguageGenerator(llm=self.llm)
+        self.dialogue_manager = DialogueManager()
         
         console.print(Panel.fit(
             f"[bold cyan]{self.config.agent_name}[/bold cyan]\n"
@@ -271,6 +281,11 @@ class HumanAgent:
         
         # Automatically adjust cognitive load based on surprise (prediction error)
         state["cognitive_load"] = min(1.0, state.get("cognitive_load", 0.0) + state["prediction_error"] * 0.5)
+        
+        # 6. NLU: understand intent and sentiment from perceived text
+        nlu_updates = await self.nlu.process(astate)
+        for k, v in nlu_updates.items(): setattr(astate, k, v)
+        state["nlu_result"] = astate.nlu_result
         
         return state
     
@@ -465,8 +480,28 @@ Last Outcome: {state.get('last_outcome', {})}
         return state
     
     async def _reflect(self, state: dict) -> dict:
-        """Meta-cognitive reflection."""
+        """Meta-cognitive reflection using NLG and dialogue management (Phase 9)."""
         console.print("[dim]🤔 Reflecting...[/dim]")
+
+        astate = AgentState(**{k: v for k, v in state.items() if k in AgentState.__dataclass_fields__})
+
+        # 1. Update dialogue state from NLU result
+        dlg_updates = await self.dialogue_manager.process(astate)
+        for k, v in dlg_updates.items(): setattr(astate, k, v)
+
+        # 2. Generate a natural-language reflection via NLG
+        nlg_updates = await self.nlg.process(astate)
+        for k, v in nlg_updates.items(): setattr(astate, k, v)
+
+        state["dialogue_state"] = astate.dialogue_state
+        state["agent_reflection"] = astate.agent_reflection
+
+        dlg = astate.dialogue_state or {}
+        console.print(
+            f"  💬 Dialogue: intent=[dim]{dlg.get('intent', '?')}[/dim]"
+            f" action=[dim]{dlg.get('action', '?')}[/dim]"
+        )
+        console.print(f"  📖 Reflection: [italic]{(astate.agent_reflection or '')[:120]}...[/italic]")
         return state
 
     async def _regulate_emotions(self, state: dict) -> dict:

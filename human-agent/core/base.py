@@ -50,6 +50,11 @@ class AgentState:
     mood: Dict[str, Any] = None
     mood_drive_mods: Dict[str, float] = None
     
+    # Phase 9 Language
+    nlu_result: Dict[str, Any] = None
+    dialogue_state: Dict[str, Any] = None
+    agent_reflection: str = ""
+    
     browser_state: Dict[str, Any] = field(default_factory=dict)
     
     # Self & Identity
