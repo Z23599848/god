@@ -28,6 +28,11 @@ class AgentState:
     predictions: List[Dict[str, Any]] = None
     prediction_error: float = 0.0
     
+    # Phase 5 Cognition
+    attention_focus: Dict[str, Any] = None
+    conscious_thoughts: str = ""
+    unconscious_heuristics: List[str] = None
+    
     # Phase 8 Emotionsry=dict)
     browser_state: Dict[str, Any] = field(default_factory=dict)  # url, title, content, etc.
     

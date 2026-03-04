@@ -34,6 +34,11 @@ from subsystems.perception.integration import MultiModalIntegration
 from subsystems.perception.world_model import WorldModel
 from subsystems.perception.prediction import PredictiveProcessing
 
+# Cognition Subsystems
+from subsystems.cognition.attention import AttentionMechanism
+from subsystems.cognition.conscious import ConsciousWorkspace
+from subsystems.cognition.unconscious import UnconsciousProcessing
+
 console = Console()
 
 
@@ -82,6 +87,11 @@ class HumanAgent:
         self.multimodal_integration = MultiModalIntegration()
         self.world_model = WorldModel()
         self.predictive_processing = PredictiveProcessing()
+        
+        # Initialize Phase 5 Subsystems
+        self.attention = AttentionMechanism()
+        self.conscious_workspace = ConsciousWorkspace(llm=self.llm)
+        self.unconscious_processing = UnconsciousProcessing()
         
         console.print(Panel.fit(
             f"[bold cyan]{self.config.agent_name}[/bold cyan]\n"
@@ -294,13 +304,33 @@ class HumanAgent:
         return state
     
     async def _think(self, state: dict) -> dict:
-        """Generate thoughts and simulate futures using LLM."""
+        """Process information and generate thoughts."""
         console.print("[cyan]💭 Thinking...[/cyan]")
         
-        # Prepare context for thinking
-        working_context = self.working_memory.get_context_string()
+        # Convert state dict to AgentState
+        astate = AgentState(**{k: v for k, v in state.items() if k in AgentState.__dataclass_fields__})
+        
+        # 1. Unconscious Processing (System 1)
+        unconscious_updates = await self.unconscious_processing.process(astate)
+        for k, v in unconscious_updates.items(): setattr(astate, k, v)
+        
+        # 2. Attention Filtering
+        attention_updates = await self.attention.process(astate)
+        for k, v in attention_updates.items(): setattr(astate, k, v)
+        
+        # 3. Conscious Processing (System 2)
+        conscious_updates = await self.conscious_workspace.process(astate)
+        for k, v in conscious_updates.items(): setattr(astate, k, v)
+        
+        # Update state dictionary
+        state["unconscious_heuristics"] = astate.unconscious_heuristics
+        state["attention_focus"] = astate.attention_focus
+        state["conscious_thoughts"] = astate.conscious_thoughts
+        
+        # Prepare context for decision making based on thoughts
         world_summary = str(state.get("world_model", {}))
         gestalt = str(state.get("perceptual_gestalt", {}))
+        working_context = self.working_memory.get_context_string()
         
         context = f"""
 Goals: {state.get('goals', [])}
@@ -310,28 +340,17 @@ Perceptual Gestalt: {gestalt}
 World Model Focus: {world_summary}
 Prediction Error (Surprise): {state.get('prediction_error', 0.0):.2f}
 Recent Memory Context: {working_context}
+Conscious Thoughts: {state["conscious_thoughts"]}
+Unconscious Heuristics: {state["unconscious_heuristics"]}
 Last Action: {state.get('last_action', {})}
 Last Outcome: {state.get('last_outcome', {})}
 """
-        thought_prompt = f"""You are a human-like autonomous agent.
-Current State: {context}
-
-Generate a concise internal thought (1-2 sentences) about your current situation and what you should prioritize.
-"""
+        state["thinking_context"] = context
+        state["last_thought"] = state.get("conscious_thoughts", "I need to focus.")
+        state["thoughts"] = state.get("thoughts", []) + [state["last_thought"]]
         
-        try:
-            response = await self.llm.ainvoke([
-                {"role": "system", "content": "You are the thinking component of an autonomous agent."},
-                {"role": "user", "content": thought_prompt}
-            ])
-            thought = response.content.strip()
-            state["last_thought"] = thought
-            state["thoughts"] = state.get("thoughts", []) + [thought]
-            console.print(f"  💡 Thought: [green]{thought}[/green]")
-        except Exception as e:
-            console.print(f"  ❌ Thinking failed: {e}")
-            state["last_thought"] = "I need to focus and continue my mission."
-            
+        console.print(f"  💡 Thought: [green]{state['last_thought'][:200]}...[/green]")
+        
         return state
 
     async def _decide(self, state: dict) -> dict:
