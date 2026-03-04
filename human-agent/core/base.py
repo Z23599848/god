@@ -39,6 +39,12 @@ class AgentState:
     risk_level: str = "safe"
     risk_blocked: bool = False
     
+    # Phase 7 Action
+    action_plan: List[Dict[str, Any]] = None
+    plan_index: int = 0
+    action_results: List[Dict[str, Any]] = None
+    learning_signal: Dict[str, Any] = None
+    
     # Phase 8 Emotions
     browser_state: Dict[str, Any] = field(default_factory=dict)
     

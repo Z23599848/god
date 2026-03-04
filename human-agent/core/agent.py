@@ -44,6 +44,11 @@ from subsystems.decision.generator import OptionGenerator
 from subsystems.decision.evaluator import OptionEvaluator
 from subsystems.decision.risk import RiskAssessor
 
+# Action Subsystems
+from subsystems.action.planner import ActionPlanner
+from subsystems.action.executor import ActionExecutor
+from subsystems.action.feedback import ActionFeedback
+
 console = Console()
 
 class HumanAgent:
@@ -101,6 +106,19 @@ class HumanAgent:
         self.option_generator = OptionGenerator()
         self.option_evaluator = OptionEvaluator()
         self.risk_assessor = RiskAssessor()
+        
+        # Initialize Phase 7 Subsystems
+        self.action_planner = ActionPlanner()
+        self.action_executor = ActionExecutor(
+            browser=self.browser,
+            working_memory=self.working_memory,
+            semantic_memory=self.semantic_memory,
+            llm=self.llm
+        )
+        self.action_feedback = ActionFeedback(
+            capabilities=self.capabilities,
+            base_drives=self.base_drives
+        )
         
         console.print(Panel.fit(
             f"[bold cyan]{self.config.agent_name}[/bold cyan]\n"
@@ -394,49 +412,46 @@ Last Outcome: {state.get('last_outcome', {})}
         return state
 
     async def _act(self, state: dict) -> dict:
-        """Execute chosen action including browser interactions."""
+        """Execute chosen action via Phase 7 planner → executor pipeline."""
         console.print("[cyan]🏃 Acting...[/cyan]")
-        
-        decision = state.get("current_decision", {})
-        action_type = decision.get("type", "none")
-        target = decision.get("target")
-        
-        console.print(f"  → Executing: [bold]{action_type}[/bold] on [dim]{target}[/dim]")
-        
-        outcome = {"success": True, "details": ""}
-        
-        try:
-            if action_type == "explore" and target:
-                if target.startswith("http"):
-                    await self.browser.initialize()
-                    res = await self.browser.navigate(target)
-                    outcome["details"] = f"Navigated to {target}: {res.get('title')}"
-                else:
-                    outcome["details"] = f"Explored non-URL target: {target}"
-            elif action_type == "rest":
-                state["needs_rest"] = True
-                outcome["details"] = "Preparing to rest"
-            else:
-                outcome["details"] = f"Executed {action_type}"
-                
-            console.print(f"  ✓ Outcome: [green]{outcome['details']}[/green]")
-        except Exception as e:
-            outcome = {"success": False, "error": str(e)}
-            console.print(f"  ❌ Action failed: {e}")
-            
-        state["last_action"] = decision
-        state["last_outcome"] = outcome
-        
+
+        astate = AgentState(**{k: v for k, v in state.items() if k in AgentState.__dataclass_fields__})
+
+        # 1. Expand decision into plan
+        plan_updates = await self.action_planner.process(astate)
+        for k, v in plan_updates.items(): setattr(astate, k, v)
+
+        plan_summary = [f"{s['step']}:{s['tool']}/{s['action']}" for s in astate.action_plan]
+        console.print(f"  📋 Plan: [dim]{' → '.join(plan_summary)}[/dim]")
+
+        # 2. Execute plan steps
+        exec_updates = await self.action_executor.process(astate)
+        for k, v in exec_updates.items(): setattr(astate, k, v)
+
+        state["action_plan"] = astate.action_plan
+        state["action_results"] = astate.action_results
+        state["last_outcome"] = astate.last_outcome
+        state["last_action"] = state.get("current_decision", {})
+
+        outcome = astate.last_outcome or {}
+        status = "✓" if outcome.get("success") else "✗"
+        console.print(f"  {status} Outcome: [green]{outcome.get('details', '')}[/green]")
+
         return state
     
     async def _learn(self, state: dict) -> dict:
-        """Learn from action outcomes."""
+        """Convert action outcome into learning signal via ActionFeedback."""
         console.print("[dim]📚 Learning...[/dim]")
-        outcome = state.get("last_outcome", {})
-        if outcome.get("success"):
-            console.print("  [green]✓ Successful outcome recorded[/green]")
-        else:
-            console.print(f"  [red]✗ Failure recorded: {outcome.get('error')}[/red]")
+
+        astate = AgentState(**{k: v for k, v in state.items() if k in AgentState.__dataclass_fields__})
+        feedback_updates = await self.action_feedback.process(astate)
+        for k, v in feedback_updates.items(): setattr(astate, k, v)
+
+        state["learning_signal"] = astate.learning_signal
+
+        sig = astate.learning_signal or {}
+        icon = "✓" if sig.get("success") else "✗"
+        console.print(f"  {icon} Learning signal: {sig.get('action_type')} | skill={sig.get('skill_updated')}")
         return state
     
     async def _reflect(self, state: dict) -> dict:
