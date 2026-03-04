@@ -62,8 +62,19 @@ class OptionGenerator(Subsystem):
                     "priority": 1.0
                 })
             else:
-                target = entities[0] if entities else nlu.get("raw_excerpt", "current events")
+                raw_full = state.sensory_input.get("text", "") if state.sensory_input else nlu.get("raw_excerpt", "")
+                
+                # Filter out generic question words from entities
+                clean_entities = [e for e in entities if e.lower() not in ["what", "how", "why", "when", "where", "is", "are"]]
+                
+                if clean_entities:
+                    target = clean_entities[0]
+                else:
+                    # If it's a question/command, just use the full relevant text
+                    target = raw_full
+                
                 # If command is 'find' or 'research', use the 'research' action (multi-step)
+
                 action_type = "research" if any(kw in raw for kw in ["find", "research", "search"]) else "learn"
                 
                 options.append({
