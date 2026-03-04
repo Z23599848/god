@@ -1,0 +1,75 @@
+from typing import Any, Dict, List
+from core.base import AgentState, Subsystem
+
+# Available action types and their descriptions
+ACTION_CATALOGUE = {
+    "explore": "Navigate to a URL or explore external information source.",
+    "learn": "Summarize and internalize a piece of information.",
+    "rest": "Pause and restore energy.",
+    "reflect": "Meta-cognitively evaluate recent behaviour.",
+    "plan": "Formulate a multi-step plan toward a goal.",
+    "communicate": "Compose and send a message or report.",
+}
+
+
+class OptionGenerator(Subsystem):
+    """
+    Generates a list of candidate actions (options) available to the agent
+    given its current goals, drives, attention focus, and available tools.
+    """
+
+    def __init__(self, name: str = "Option Generator"):
+        super().__init__(name)
+
+    async def process(self, state: AgentState) -> Dict[str, Any]:
+        """Return a ranked list of candidate action dicts."""
+        drives = state.drives or {}
+        goals = state.goals or []
+        heuristics = state.unconscious_heuristics or []
+        attention = state.attention_focus or {}
+
+        options: List[Dict[str, Any]] = []
+
+        # 1. Reflex actions from System 1 always surface first
+        for h in heuristics:
+            if "EMERGENCY_REST" in h:
+                options.append({"type": "rest", "target": None, "source": "reflex", "priority": 1.0})
+            elif "AUTO_EXPLORE_LINK" in h:
+                context = (state.perceptual_gestalt or {}).get("context", "")
+                # pull first http URL found in context
+                import re
+                urls = re.findall(r"https?://\S+", context)
+                target = urls[0] if urls else "https://www.google.com"
+                options.append({"type": "explore", "target": target, "source": "reflex", "priority": 0.85})
+
+        # 2. Goal-driven options
+        for goal in goals:
+            gtype = goal.get("type", "explore")
+            if gtype in ACTION_CATALOGUE:
+                options.append({
+                    "type": gtype,
+                    "target": goal.get("target"),
+                    "source": "goal",
+                    "priority": goal.get("priority", 0.5)
+                })
+
+        # 3. Drive-driven options (if nothing urgent from above)
+        if not options:
+            top_drive = max(drives.items(), key=lambda x: x[1]) if drives else ("curiosity", 0.5)
+            drive_name, drive_val = top_drive
+            if drive_name == "survival":
+                options.append({"type": "rest", "target": None, "source": "drive", "priority": drive_val})
+            elif drive_name == "curiosity":
+                options.append({
+                    "type": "explore",
+                    "target": "https://en.wikipedia.org/wiki/Special:Random",
+                    "source": "drive",
+                    "priority": drive_val
+                })
+            else:
+                options.append({"type": "reflect", "target": None, "source": "drive", "priority": 0.4})
+
+        # Sort by priority descending
+        options.sort(key=lambda o: o["priority"], reverse=True)
+
+        return {"candidate_options": options}

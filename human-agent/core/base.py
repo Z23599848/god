@@ -33,8 +33,14 @@ class AgentState:
     conscious_thoughts: str = ""
     unconscious_heuristics: List[str] = None
     
-    # Phase 8 Emotionsry=dict)
-    browser_state: Dict[str, Any] = field(default_factory=dict)  # url, title, content, etc.
+    # Phase 6 Decision
+    candidate_options: List[Dict[str, Any]] = None
+    best_option: Dict[str, Any] = None
+    risk_level: str = "safe"
+    risk_blocked: bool = False
+    
+    # Phase 8 Emotions
+    browser_state: Dict[str, Any] = field(default_factory=dict)
     
     # Self & Identity
     self_model: Dict[str, Any] = field(default_factory=dict)

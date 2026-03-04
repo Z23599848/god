@@ -39,8 +39,12 @@ from subsystems.cognition.attention import AttentionMechanism
 from subsystems.cognition.conscious import ConsciousWorkspace
 from subsystems.cognition.unconscious import UnconsciousProcessing
 
-console = Console()
+# Decision Subsystems
+from subsystems.decision.generator import OptionGenerator
+from subsystems.decision.evaluator import OptionEvaluator
+from subsystems.decision.risk import RiskAssessor
 
+console = Console()
 
 class HumanAgent:
     """
@@ -92,6 +96,11 @@ class HumanAgent:
         self.attention = AttentionMechanism()
         self.conscious_workspace = ConsciousWorkspace(llm=self.llm)
         self.unconscious_processing = UnconsciousProcessing()
+        
+        # Initialize Phase 6 Subsystems
+        self.option_generator = OptionGenerator()
+        self.option_evaluator = OptionEvaluator()
+        self.risk_assessor = RiskAssessor()
         
         console.print(Panel.fit(
             f"[bold cyan]{self.config.agent_name}[/bold cyan]\n"
@@ -354,41 +363,34 @@ Last Outcome: {state.get('last_outcome', {})}
         return state
 
     async def _decide(self, state: dict) -> dict:
-        """Make decision about what action to take using LLM."""
+        """Generate, evaluate, and select the best action (Phase 6 pipeline)."""
         console.print("[cyan]⚖️  Deciding...[/cyan]")
-        
-        thought = state.get("last_thought", "")
-        
-        decision_prompt = f"""Based on your current thought: "{thought}"
-And your energy: {state.get('energy', 1.0):.2f}
 
-Select ONE action from these available types:
-1. explore: <description> (e.g., browse a URL)
-2. learn: <topic> (summarize something)
-3. rest: None
-4. reflect: None
+        astate = AgentState(**{k: v for k, v in state.items() if k in AgentState.__dataclass_fields__})
 
-Respond with ONLY a JSON object: {{"type": "action_type", "target": "optional_target"}}
-"""
-        
-        try:
-            response = await self.llm.ainvoke([
-                {"role": "system", "content": "You are the decision-making component. Respond with valid JSON only."},
-                {"role": "user", "content": decision_prompt}
-            ])
-            import json
-            # Clean response for JSON parsing
-            clean_content = response.content.strip()
-            if "```json" in clean_content:
-                clean_content = clean_content.split("```json")[1].split("```")[0].strip()
-            
-            decision = json.loads(clean_content)
-            state["current_decision"] = decision
-            console.print(f"  🎯 Decision: [yellow]{decision.get('type')}[/yellow]")
-        except Exception as e:
-            console.print(f"  ❌ Decision failed: {e}")
-            state["current_decision"] = {"type": "explore", "target": "https://www.google.com"}
-            
+        # 1. Generate candidate options
+        gen_updates = await self.option_generator.process(astate)
+        for k, v in gen_updates.items(): setattr(astate, k, v)
+
+        # 2. Evaluate and score options
+        eval_updates = await self.option_evaluator.process(astate)
+        for k, v in eval_updates.items(): setattr(astate, k, v)
+
+        # 3. Risk check
+        risk_updates = await self.risk_assessor.process(astate)
+        for k, v in risk_updates.items(): setattr(astate, k, v)
+
+        best = astate.best_option or {"type": "reflect", "target": None}
+
+        # Write decision back to state under the key _act expects
+        state["current_decision"] = best
+        state["candidate_options"] = astate.candidate_options
+        state["risk_level"] = astate.risk_level
+        state["risk_blocked"] = astate.risk_blocked
+
+        blocked_note = " [BLOCKED]" if astate.risk_blocked else ""
+        console.print(f"  🎯 Decision: [yellow]{best.get('type')}[/yellow]{blocked_note} (score={best.get('score', best.get('priority', '?'))})")
+
         return state
 
     async def _act(self, state: dict) -> dict:
