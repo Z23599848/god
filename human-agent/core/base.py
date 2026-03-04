@@ -46,6 +46,10 @@ class AgentState:
     learning_signal: Dict[str, Any] = None
     
     # Phase 8 Emotions
+    emotional_state: Dict[str, Any] = None
+    mood: Dict[str, Any] = None
+    mood_drive_mods: Dict[str, float] = None
+    
     browser_state: Dict[str, Any] = field(default_factory=dict)
     
     # Self & Identity

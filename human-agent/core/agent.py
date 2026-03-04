@@ -49,6 +49,11 @@ from subsystems.action.planner import ActionPlanner
 from subsystems.action.executor import ActionExecutor
 from subsystems.action.feedback import ActionFeedback
 
+# Emotion Subsystems
+from subsystems.emotion.affect import AffectiveState
+from subsystems.emotion.regulation import EmotionRegulation
+from subsystems.emotion.mood import MoodModel
+
 console = Console()
 
 class HumanAgent:
@@ -119,6 +124,11 @@ class HumanAgent:
             capabilities=self.capabilities,
             base_drives=self.base_drives
         )
+        
+        # Initialize Phase 8 Subsystems
+        self.affective_state = AffectiveState()
+        self.emotion_regulation = EmotionRegulation()
+        self.mood_model = MoodModel()
         
         console.print(Panel.fit(
             f"[bold cyan]{self.config.agent_name}[/bold cyan]\n"
@@ -460,9 +470,37 @@ Last Outcome: {state.get('last_outcome', {})}
         return state
 
     async def _regulate_emotions(self, state: dict) -> dict:
-        """Regulate emotional state."""
+        """Compute, regulate, and track emotional state (Phase 8 pipeline)."""
         console.print("[dim]❤️  Regulating emotions...[/dim]")
+
+        astate = AgentState(**{k: v for k, v in state.items() if k in AgentState.__dataclass_fields__})
+
+        # 1. Compute current affect (valence / arousal)
+        affect_updates = await self.affective_state.process(astate)
+        for k, v in affect_updates.items(): setattr(astate, k, v)
+
+        # 2. Apply regulation strategies if needed
+        reg_updates = await self.emotion_regulation.process(astate)
+        for k, v in reg_updates.items(): setattr(astate, k, v)
+
+        # 3. Update sustained mood
+        mood_updates = await self.mood_model.process(astate)
+        for k, v in mood_updates.items(): setattr(astate, k, v)
+
+        state["emotional_state"] = astate.emotional_state
+        state["mood"] = astate.mood
+        state["mood_drive_mods"] = astate.mood_drive_mods
+
+        es = astate.emotional_state or {}
+        m = astate.mood or {}
+        console.print(
+            f"  💛 Emotion: [yellow]{es.get('label', '?')}[/yellow]"
+            f" (v={es.get('valence', 0):.2f} a={es.get('arousal', 0):.2f})"
+            f"  Mood: [dim]{m.get('label', '?')}[/dim]"
+            f"  Strategy: [dim]{es.get('regulation_strategy', 'none')}[/dim]"
+        )
         return state
+
     
     async def _allocate_attention(self, state: dict) -> dict:
         """Determine what to focus on based on drives and thoughts."""
