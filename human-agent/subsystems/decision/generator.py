@@ -42,6 +42,25 @@ class OptionGenerator(Subsystem):
                 target = urls[0] if urls else "https://www.google.com"
                 options.append({"type": "explore", "target": target, "source": "reflex", "priority": 0.85})
 
+        # 1b. Social/Collaborative overrides
+        stance = getattr(state, "social_stance", {}) or {}
+        nlu = getattr(state, "nlu_result", {}) or {}
+        if stance.get("mode") in ("obedient", "receptive") and nlu.get("intent") == "question":
+            options.append({
+                "type": "communicate", 
+                "target": nlu.get("raw_excerpt", "question"), 
+                "source": "social", 
+                "priority": 0.9
+            })
+        elif stance.get("mode") == "obedient" and nlu.get("intent") == "command":
+            options.append({
+                "type": "explore", # simplified: treat command as explore target
+                "target": "https://www.google.com", 
+                "source": "social", 
+                "priority": 0.95
+            })
+
+
         # 2. Goal-driven options
         for goal in goals:
             gtype = goal.get("type", "explore")

@@ -59,6 +59,11 @@ from subsystems.language.nlu import NaturalLanguageUnderstanding
 from subsystems.language.nlg import NaturalLanguageGenerator
 from subsystems.language.dialogue import DialogueManager
 
+# Social Cognition Subsystems
+from subsystems.social.tom import TheoryOfMind
+from subsystems.social.trust import TrustModel
+from subsystems.social.collaboration import CollaborativeStance
+
 console = Console()
 
 class HumanAgent:
@@ -139,6 +144,11 @@ class HumanAgent:
         self.nlu = NaturalLanguageUnderstanding()
         self.nlg = NaturalLanguageGenerator(llm=self.llm)
         self.dialogue_manager = DialogueManager()
+        
+        # Initialize Phase 10 Subsystems
+        self.tom = TheoryOfMind()
+        self.trust_model = TrustModel()
+        self.collaborative_stance = CollaborativeStance()
         
         console.print(Panel.fit(
             f"[bold cyan]{self.config.agent_name}[/bold cyan]\n"
@@ -286,6 +296,18 @@ class HumanAgent:
         nlu_updates = await self.nlu.process(astate)
         for k, v in nlu_updates.items(): setattr(astate, k, v)
         state["nlu_result"] = astate.nlu_result
+        
+        # 7. Social Cognition (Phase 10)
+        tom_updates = await self.tom.process(astate)
+        for k, v in tom_updates.items(): setattr(astate, k, v)
+        trust_updates = await self.trust_model.process(astate)
+        for k, v in trust_updates.items(): setattr(astate, k, v)
+        stance_updates = await self.collaborative_stance.process(astate)
+        for k, v in stance_updates.items(): setattr(astate, k, v)
+        
+        state["tom_model"] = astate.tom_model
+        state["trust_metric"] = astate.trust_metric
+        state["social_stance"] = astate.social_stance
         
         return state
     

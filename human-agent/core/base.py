@@ -60,6 +60,11 @@ class AgentState:
     # Self & Identity
     self_model: Dict[str, Any] = field(default_factory=dict)
     
+    # Phase 10 Social Cognition
+    tom_model: Dict[str, Any] = None
+    trust_metric: Dict[str, Any] = None
+    social_stance: Dict[str, Any] = None
+    
     # Drives & Goals
     drives: Dict[str, float] = field(default_factory=dict)  # name -> level (0.0 to 1.0)
     goals: list[Dict[str, Any]] = field(default_factory=list)
