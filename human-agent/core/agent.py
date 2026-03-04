@@ -114,7 +114,12 @@ class HumanAgent:
         
         # Initialize Phase 5 Subsystems
         self.attention = AttentionMechanism()
-        self.conscious_workspace = ConsciousWorkspace(llm=self.llm)
+        self.conscious_workspace = ConsciousWorkspace(
+            llm=self.llm,
+            episodic_memory=self.episodic_memory,
+            semantic_memory=self.semantic_memory
+        )
+
         self.unconscious_processing = UnconsciousProcessing()
         
         # Initialize Phase 6 Subsystems
@@ -257,10 +262,12 @@ class HumanAgent:
         # Create an AgentState to pass around
         astate = AgentState(
             energy=state.get("energy", 1.0),
-            sensory_input=state.get("sensory_input", {})
+            sensory_input=state.get("sensory_input", {}),
+            messages=state.get("messages", [])
         )
         
         # 1. Gather raw data (already partly done via browser last_outcome or mock input)
+
         # But we ensure it's in the state as sensory_input
         if not astate.sensory_input:
             astate.sensory_input = {"browser_content": "Waiting for observation."}
@@ -282,7 +289,9 @@ class HumanAgent:
         for k, v in pred_updates.items(): setattr(astate, k, v)
 
         # Update the main state dictionary
+        state["messages"] = astate.messages
         state["sensory_input"] = astate.sensory_input
+
         state["abstracted_sensory_features"] = getattr(astate, "abstracted_sensory_features", {})
         state["perceptual_gestalt"] = getattr(astate, "perceptual_gestalt", {})
         state["world_model"] = getattr(astate, "world_model", {})
@@ -448,6 +457,7 @@ Last Outcome: {state.get('last_outcome', {})}
         best = astate.best_option or {"type": "reflect", "target": None}
 
         # Write decision back to state under the key _act expects
+        state["best_option"] = best
         state["current_decision"] = best
         state["candidate_options"] = astate.candidate_options
         state["risk_level"] = astate.risk_level

@@ -1,5 +1,8 @@
 from typing import Any, Dict, List
 from core.base import AgentState, Subsystem
+from rich.console import Console
+
+console = Console()
 
 
 class ActionExecutor(Subsystem):
@@ -41,17 +44,69 @@ class ActionExecutor(Subsystem):
                         state: AgentState, prior_results: List) -> Dict[str, Any]:
         try:
             if tool == "browser":
-                return await self._browser_tool(action, param, prior_results)
+                result = await self._browser_tool(action, param, prior_results)
+            elif tool == "terminal":
+                result = await self._terminal_tool(action, param)
             elif tool == "internal":
-                return self._internal_tool(action, state)
+                result = self._internal_tool(action, state)
             elif tool == "memory":
-                return await self._memory_tool(action, param, prior_results)
+                result = await self._memory_tool(action, param, prior_results)
             elif tool == "llm":
-                return await self._llm_tool(action, param, prior_results)
+                result = await self._llm_tool(action, param, prior_results)
             else:
                 return {"success": True, "detail": f"Unknown tool '{tool}' — skipped."}
+            
+            # Post-process for error classification
+            if not result.get("success"):
+                result["error_class"] = self._classify_error(result.get("detail", ""), result.get("content", ""))
+            return result
         except Exception as e:
-            return {"success": False, "detail": str(e)}
+            return {"success": False, "detail": str(e), "error_class": "SYSTEM_EXCEPTION"}
+
+    def _classify_error(self, detail: str, content: str = "") -> str:
+        """Categorise the failure for the planner to pivot."""
+        combined = (detail + " " + content).lower()
+        if any(x in combined for x in ["captcha", "security check", "unusual traffic", "challenge-response"]):
+            return "BLOCKED_BY_WAF"
+        if "timeout" in combined:
+            return "TIMEOUT"
+        if any(x in combined for x in ["not found", "404"]):
+            return "RESOURCE_NOT_FOUND"
+        if any(x in combined for x in ["denied", "forbidden", "403"]):
+            return "PERMISSION_DENIED"
+        if "command not found" in combined:
+            return "COMMAND_MISSING"
+        return "GENERIC_FAILURE"
+
+
+    async def _terminal_tool(self, action: str, command: str) -> Dict[str, Any]:
+        """Execute a shell command via the terminal tool."""
+        if action != "run_shell" or not command:
+            return {"success": False, "detail": "Invalid terminal action or missing command."}
+        
+        console.print(f"[bold red]⌨️  Terminal: [white]{command}[/white][/bold red]")
+        
+        try:
+            import asyncio
+            process = await asyncio.create_subprocess_shell(
+                command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            stdout, stderr = await process.communicate()
+            
+            output = stdout.decode().strip() or stderr.decode().strip()
+            success = process.returncode == 0
+            
+            return {
+                "success": success,
+                "detail": output[:500] if output else "Command executed with no output.",
+                "content": output,
+                "exit_code": process.returncode
+            }
+        except Exception as e:
+            return {"success": False, "detail": f"Terminal error: {str(e)}"}
+
 
     async def _browser_tool(self, action: str, param: Any, prior: List) -> Dict[str, Any]:
         if self.browser is None:
@@ -67,10 +122,9 @@ class ActionExecutor(Subsystem):
                 return {"success": True, "detail": "Got page content.", "content": content[:500]}
             return {"success": True, "detail": "No page loaded."}
         elif action == "search":
-            url = f"https://www.google.com/search?q={param}" if param else "https://www.google.com"
-            await self.browser.initialize()
-            res = await self.browser.navigate(url)
-            return {"success": True, "detail": f"Searched: {param}", "content": res.get("content", "")}
+            res = await self.browser.search_web(param)
+            return {"success": True, "detail": f"Searched: {param}", "content": res.get("results_snippet", "")}
+
         return {"success": True, "detail": f"Browser action '{action}' not implemented."}
 
     def _internal_tool(self, action: str, state: AgentState) -> Dict[str, Any]:

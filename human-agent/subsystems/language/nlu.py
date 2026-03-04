@@ -4,9 +4,11 @@ from core.base import AgentState, Subsystem
 
 # Simple keyword maps for lightweight intent detection
 INTENT_KEYWORDS: Dict[str, List[str]] = {
+    "command":     ["do", "run", "execute", "open", "go to", "navigate", "search", "find", "research"],
     "question":    ["what", "why", "how", "when", "where", "who", "?"],
-    "command":     ["do", "run", "execute", "open", "go to", "navigate", "search"],
     "inform":      ["is", "are", "was", "were", "the", "a ", "this", "that"],
+
+
     "greeting":    ["hello", "hi", "hey", "good morning", "good afternoon"],
     "farewell":    ["bye", "goodbye", "see you", "later", "quit"],
     "affirmation": ["yes", "ok", "okay", "sure", "alright", "go ahead", "please"],

@@ -9,7 +9,10 @@ ACTION_CATALOGUE = {
     "reflect": "Meta-cognitively evaluate recent behaviour.",
     "plan": "Formulate a multi-step plan toward a goal.",
     "communicate": "Compose and send a message or report.",
+    "terminal": "Execute a shell command for direct system access.",
+    "research": "Use terminal tools (like curl) to gather information.",
 }
+
 
 
 class OptionGenerator(Subsystem):
@@ -45,20 +48,34 @@ class OptionGenerator(Subsystem):
         # 1b. Social/Collaborative overrides
         stance = getattr(state, "social_stance", {}) or {}
         nlu = getattr(state, "nlu_result", {}) or {}
-        if stance.get("mode") in ("obedient", "receptive") and nlu.get("intent") == "question":
-            options.append({
-                "type": "communicate", 
-                "target": nlu.get("raw_excerpt", "question"), 
-                "source": "social", 
-                "priority": 0.9
-            })
-        elif stance.get("mode") == "obedient" and nlu.get("intent") == "command":
-            options.append({
-                "type": "explore", # simplified: treat command as explore target
-                "target": "https://www.google.com", 
-                "source": "social", 
-                "priority": 0.95
-            })
+        if stance.get("mode") in ("obedient", "receptive", "cooperative") and nlu.get("intent") in ("question", "command"):
+            # Try to find a research target in entities, else use raw excerpt or default
+            entities = nlu.get("entities", [])
+            raw = nlu.get("raw_excerpt", "").lower()
+            
+            # Specific trigger for terminal if shell keywords present
+            if any(kw in raw for kw in ["curl", "ls ", "grep", "cat ", "mkdir", "rm ", "chmod"]):
+                 options.append({
+                    "type": "terminal", 
+                    "target": nlu.get("raw_excerpt", ""), 
+                    "source": "social", 
+                    "priority": 1.0
+                })
+            else:
+                target = entities[0] if entities else nlu.get("raw_excerpt", "current events")
+                # If command is 'find' or 'research', use the 'research' action (multi-step)
+                action_type = "research" if any(kw in raw for kw in ["find", "research", "search"]) else "learn"
+                
+                options.append({
+                    "type": action_type, 
+                    "target": target, 
+                    "source": "social", 
+                    "priority": 1.0
+                })
+
+
+
+
 
 
         # 2. Goal-driven options

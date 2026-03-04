@@ -110,8 +110,8 @@ class BrowserAgent:
         
         console.print(f"[cyan]🔍 Searching for: {query}[/cyan]")
         
-        # Navigate to DuckDuckGo (privacy-friendly)
-        search_url = f"https://duckduckgo.com/?q={query.replace(' ', '+')}"
+        # Navigate to DuckDuckGo HTML (easier for scraping)
+        search_url = f"https://html.duckduckgo.com/html/?q={query.replace(' ', '+')}"
         nav_result = await self.navigate(search_url)
         
         if not nav_result["success"]:
@@ -121,14 +121,16 @@ class BrowserAgent:
         await asyncio.sleep(2)
         
         # Get snippet of results
-        content = await self.get_page_content()
+        content = await self.page.inner_text("body")
         
         return {
             "success": True,
             "query": query,
             "url": search_url,
-            "results_snippet": content[:500]
+            "results_snippet": content[:1500]
         }
+
+
     
     async def press_key(self, key: str) -> Dict[str, Any]:
         """Press a keyboard key."""

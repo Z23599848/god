@@ -1,5 +1,8 @@
 from typing import Any, Dict, List
 from core.base import AgentState, Subsystem
+from rich.console import Console
+
+console = Console()
 
 
 class ActionPlanner(Subsystem):
@@ -24,6 +27,14 @@ class ActionPlanner(Subsystem):
                 {"step": 3, "tool": "llm", "action": "summarise", "param_key": None},
                 {"step": 4, "tool": "memory", "action": "store_semantic", "param_key": None},
             ],
+            "research": [
+                {"step": 1, "tool": "terminal", "action": "run_shell", "param_key": "target"}, # raw command or curl
+                {"step": 2, "tool": "llm", "action": "summarise", "param_key": None},
+                {"step": 3, "tool": "memory", "action": "store_semantic", "param_key": None},
+            ],
+            "terminal": [
+                {"step": 1, "tool": "terminal", "action": "run_shell", "param_key": "target"},
+            ],
             "rest": [
                 {"step": 1, "tool": "internal", "action": "set_rest_flag", "param_key": None},
             ],
@@ -36,12 +47,25 @@ class ActionPlanner(Subsystem):
             "communicate": [
                 {"step": 1, "tool": "llm", "action": "compose_message", "param_key": "target"},
             ],
+
         }
 
     async def process(self, state: AgentState) -> Dict[str, Any]:
         decision = state.best_option or {"type": "reflect", "target": None}
         action_type = decision.get("type", "reflect")
         target = decision.get("target")
+
+        # 🚀 DYNAMIC POLICY SWITCHING (God-Tier Resilience)
+        last_outcome = getattr(state, "last_outcome", {}) or {}
+        error_class = last_outcome.get("error_class")
+        
+        # If we were blocked by a WAF in the previous turn and were using the browser, pivot to terminal.
+        if error_class == "BLOCKED_BY_WAF" and action_type in ["learn", "explore"]:
+            console.print("[bold yellow]🛡️  Bot block detected. Pivoting to terminal strategy (VDT-03 Resilience).[/bold yellow]")
+            action_type = "research"
+            # We attempt to use curl as a target if it's not already
+            if target and "http" in str(target) and "curl" not in str(target):
+                target = f"curl -A 'Mozilla/5.0' -L {target}"
 
         template = self._templates.get(action_type, self._templates["reflect"])
         plan = []
@@ -54,3 +78,4 @@ class ActionPlanner(Subsystem):
             plan.append(s)
 
         return {"action_plan": plan, "plan_index": 0}
+

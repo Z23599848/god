@@ -19,6 +19,8 @@ class AgentState:
     # Temporal
     iteration: int = 0
     timestamp: datetime = field(default_factory=datetime.now)
+    messages: List[Any] = field(default_factory=list)
+
     
     # Phase 4 Perception
     sensory_input: Dict[str, Any] = None

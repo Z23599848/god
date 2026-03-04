@@ -1,0 +1,124 @@
+╭───────── 🧠 Live Agent Test ─────────╮
+│ god                                  │
+│ Full 10-Phase Cognitive Architecture │
+│ Type 'quit' or 'exit' to stop.       │
+╰──────────────────────────────────────╯
+╭───────── 🧠 Human-Like Agent ──────────╮
+│ Human-Like Agent                       │
+│ Initializing cognitive architecture... │
+╰────────────────────────────────────────╯
+
+You: ╭───────── 🧠 Live Agent Test ─────────╮
+│ god                                  │
+│ Full 10-Phase Cognitive Architecture │
+│ Type 'quit' or 'exit' to stop.       │
+╰──────────────────────────────────────╯
+╭───────── 🧠 Human-Like Agent ──────────╮
+│ Human-Like Agent                       │
+│ Initializing cognitive architecture... │
+╰────────────────────────────────────────╯
+
+You: 
+--- Agent Processing ---
+⚡ Regulating body...
+👁️  Perceiving...
+🧠 Updating memory...
+🪞 Updating self-model...
+🎯 Updating drives...
+🔍 Allocating attention...
+💭 Thinking...
+  💡 Thought: **Current Status Update**
+
+Perceptual Gestalt: **Unknown Entity in Web Content**
+==============================================
+
+I am observing an unknown entity within a web content framework, but it...
+⚖️  Deciding...
+  🎯 Decision: learn (score=1.0)
+🏃 Acting...
+  📋 Plan: 1:browser/search → 2:browser/get_content → 3:llm/summarise → 
+4:memory/store_semantic
+🌐 Starting browser (/usr/bin/brave-browser)...
+✓ Browser ready!
+🔍 Searching for: Iran
+🔗 Navigating to: https://html.duckduckgo.com/html/?q=Iran
+  ✓ Outcome: Searched: Iran; Got page content.; The website DuckDuckGo is 
+reportedly used by bots, requiring additional verification steps to determine if
+searches are made by humans. The website includes a challenge where users must 
+select squares containing an image of a duck to confirm their identity. However,
+images on the page are also exper; Stored in semantic memory.
+📚 Learning...
+  ✓ Learning signal: learn | skill=browse_web
+🤔 Reflecting...
+  💬 Dialogue: intent=command action=acknowledge_and_execute
+  📖 Reflection: As I reflect on my current status update, I realize that I've 
+been tasked with investigating an unknown entity within a ...
+❤️  Regulating emotions...
+  💛 Emotion: neutral (v=0.23 a=0.50)  Mood: neutral  Strategy: none
+⚡ Regulating body...
+👁️  Perceiving...
+🧠 Updating memory...
+🪞 Updating self-model...
+🎯 Updating drives...
+🔍 Allocating attention...
+💭 Thinking...
+  💡 Thought: **Current Status Update**
+
+Perceptual Gestalt remains unchanged, still observing an unknown entity.
+
+**Focus Adjustment**
+
+I have adjusted my focus to **web_content**, which now becomes the primary so...
+⚖️  Deciding...
+  🎯 Decision: learn (score=1.0)
+🏃 Acting...
+  📋 Plan: 1:browser/search → 2:browser/get_content → 3:llm/summarise → 
+4:memory/store_semantic
+🔍 Searching for: Iran
+🔗 Navigating to: https://html.duckduckgo.com/html/?q=Iran
+  ✓ Outcome: Searched: Iran; Got page content.; Here is a summary of the web 
+content in 2-3 sentences:
+
+The website DuckDuckGo is vulnerable to bots, which means automated programs can
+also use it for searches. To verify that a search was made by a human, users are
+challenged to complete a simple task: selecting all squares containing an image 
+of; Stored in semantic memory.
+📚 Learning...
+  ✓ Learning signal: learn | skill=browse_web
+🤔 Reflecting...
+  💬 Dialogue: intent=command action=acknowledge_and_execute
+  📖 Reflection: I remain in a state of neutral contemplation, reflecting on the
+recent interactions with web_content. My primary objecti...
+❤️  Regulating emotions...
+  💛 Emotion: content (v=0.42 a=0.52)  Mood: neutral  Strategy: none
+⚡ Regulating body...
+👁️  Perceiving...
+🧠 Updating memory...
+🪞 Updating self-model...
+🎯 Updating drives...
+🔍 Allocating attention...
+💭 Thinking...
+Traceback (most recent call last):
+  File "/home/oem/god/human-agent/chat.py", line 96, in <module>
+    asyncio.run(interactive_loop())
+  File "/usr/lib/python3.10/asyncio/runners.py", line 44, in run
+    return loop.run_until_complete(main)
+  File "/usr/lib/python3.10/asyncio/base_events.py", line 636, in run_until_complete
+    self.run_forever()
+  File "/usr/lib/python3.10/asyncio/base_events.py", line 603, in run_forever
+    self._run_once()
+  File "/usr/lib/python3.10/asyncio/base_events.py", line 1871, in _run_once
+    event_list = self._selector.select(timeout)
+  File "/usr/lib/python3.10/selectors.py", line 469, in select
+    fd_event_list = self._selector.poll(timeout, max_ev)
+KeyboardInterrupt
+Loop <_UnixSelectorEventLoop running=False closed=True debug=False> that handles pid 669885 is closed
+Exception ignored in: <function BaseSubprocessTransport.__del__ at 0x7deb83c2af80>
+Traceback (most recent call last):
+  File "/usr/lib/python3.10/asyncio/base_subprocess.py", line 126, in __del__
+  File "/usr/lib/python3.10/asyncio/base_subprocess.py", line 104, in close
+  File "/usr/lib/python3.10/asyncio/unix_events.py", line 746, in close
+  File "/usr/lib/python3.10/asyncio/unix_events.py", line 732, in write_eof
+  File "/usr/lib/python3.10/asyncio/base_events.py", line 753, in call_soon
+  File "/usr/lib/python3.10/asyncio/base_events.py", line 515, in _check_closed
+RuntimeError: Event loop is closed
