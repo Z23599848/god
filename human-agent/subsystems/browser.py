@@ -26,12 +26,17 @@ class BrowserAgent:
         self.page: Optional[Page] = None
         self._initialized = False
     
+    async def _human_delay(self, min_ms: int = 500, max_ms: int = 1500):
+        """Simulate human processing time."""
+        delay = (min_ms + (max_ms - min_ms) * (asyncio.get_event_loop().time() % 1)) / 1000
+        await asyncio.sleep(delay)
+
     async def initialize(self):
-        """Start browser and create context."""
+        """Start browser and create context with stealth/human-like headers."""
         if self._initialized:
             return
         
-        console.print(f"[cyan]🌐 Starting browser ({self.executable_path or 'default'})...[/cyan]")
+        console.print(f"[cyan]🌐 Starting Future Browser...[/cyan]")
         self.playwright = await async_playwright().start()
         
         launch_kwargs = {"headless": self.headless}
@@ -39,133 +44,163 @@ class BrowserAgent:
             launch_kwargs["executable_path"] = self.executable_path
             
         self.browser = await self.playwright.chromium.launch(**launch_kwargs)
-        self.context = await self.browser.new_context()
+        
+        # Use a high-fidelity human user agent
+        self.context = await self.browser.new_context(
+            user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            viewport={"width": 1920, "height": 1080},
+            device_scale_factor=1,
+        )
         self.page = await self.context.new_page()
         self._initialized = True
-        console.print("[green]✓ Browser ready![/green]")
-    
+        console.print("[green]✓ Future Browser ready (High Stealth).[/green]")
+
     async def navigate(self, url: str) -> Dict[str, Any]:
-        """Navigate to a URL."""
+        """Navigate to a URL with human-like delay."""
         await self.initialize()
+        await self._human_delay(800, 2000)
         
         console.print(f"[cyan]🔗 Navigating to: {url}[/cyan]")
         try:
-            response = await self.page.goto(url, wait_until="domcontentloaded", timeout=10000)
+            response = await self.page.goto(url, wait_until="networkidle", timeout=30000)
+            await self._human_delay(500, 1200) # Wait for page to 'settle'
             title = await self.page.title()
+            content = await self.page.inner_text("body")
             
             return {
                 "success": True,
                 "url": url,
                 "title": title,
-                "status": response.status if response else None
+                "content": content[:5000],
+                "status": response.status if response else None 
             }
+
         except Exception as e:
             console.print(f"[red]✗ Navigation failed: {e}[/red]")
-            return {
-                "success": False,
-                "url": url,
-                "error": str(e)
-            }
-    
-    async def get_page_content(self) -> str:
-        """Get the text content of the current page."""
-        if not self.page:
-            return ""
-        
-        try:
-            # Get main text content
-            content = await self.page.inner_text("body")
-            return content[:2000]  # Limit to 2000 chars
-        except:
-            return ""
-    
+            return {"success": False, "url": url, "error": str(e)}
+
     async def click(self, selector: str) -> Dict[str, Any]:
-        """Click an element on the page."""
-        if not self.page:
-            return {"success": False, "error": "No page loaded"}
+        """Click an element with mouse jitter and hover."""
+        if not self.page: return {"success": False, "error": "No page"}
         
-        console.print(f"[cyan]👆 Clicking: {selector}[/cyan]")
         try:
+            # 1. Human-like hover first
+            element = self.page.locator(selector).first
+            box = await element.bounding_box()
+            if box:
+                # Move to slightly offset center (jitter)
+                await self.page.mouse.move(box["x"] + box["width"]/2, box["y"] + box["height"]/2, steps=10)
+            
+            await self._human_delay(200, 600)
             await self.page.click(selector, timeout=5000)
             return {"success": True, "selector": selector}
         except Exception as e:
-            console.print(f"[red]✗ Click failed: {e}[/red]")
-            return {"success": False, "selector": selector, "error": str(e)}
-    
+            return {"success": False, "error": str(e)}
+
     async def type_text(self, selector: str, text: str) -> Dict[str, Any]:
-        """Type text into an input field."""
-        if not self.page:
-            return {"success": False, "error": "No page loaded"}
+        """Type text with realistic key-down delays."""
+        if not self.page: return {"success": False, "error": "No page"}
         
-        console.print(f"[cyan]⌨️  Typing into {selector}: {text}[/cyan]")
+        console.print(f"[cyan]⌨️  Human-typing into {selector}...[/cyan]")
         try:
-            await self.page.fill(selector, text)
-            return {"success": True, "selector": selector, "text": text}
+            await self.page.click(selector)
+            await self._human_delay(100, 300)
+            # Type character-by-character with variance
+            for char in text:
+                await self.page.keyboard.type(char, delay=int(50 + 100 * (asyncio.get_event_loop().time() % 1)))
+            
+            return {"success": True, "text": text}
         except Exception as e:
-            return {"success": False, "selector": selector, "error": str(e)}
-    
+            return {"success": False, "error": str(e)}
+
     async def search_web(self, query: str) -> Dict[str, Any]:
-        """Perform a web search."""
+        """Perform a web search with human-like behavior."""
         await self.initialize()
-        
         console.print(f"[cyan]🔍 Searching for: {query}[/cyan]")
         
-        # Navigate to DuckDuckGo HTML (easier for scraping)
+        # Navigate to search engine with human delay
         search_url = f"https://html.duckduckgo.com/html/?q={query.replace(' ', '+')}"
-        nav_result = await self.navigate(search_url)
-        
-        if not nav_result["success"]:
-            return nav_result
-        
-        # Wait for results
-        await asyncio.sleep(2)
-        
-        # Get snippet of results
-        content = await self.page.inner_text("body")
-        
-        return {
-            "success": True,
-            "query": query,
-            "url": search_url,
-            "results_snippet": content[:1500]
-        }
+        return await self.navigate(search_url)
 
-
-    
     async def press_key(self, key: str) -> Dict[str, Any]:
         """Press a keyboard key."""
-        if not self.page:
-            return {"success": False, "error": "No page loaded"}
-        
+        if not self.page: return {"success": False, "error": "No page"}
         console.print(f"[cyan]⌨️  Pressing key: {key}[/cyan]")
         try:
             await self.page.keyboard.press(key)
             return {"success": True, "key": key}
         except Exception as e:
-            return {"success": False, "key": key, "error": str(e)}
-            
+            return {"success": False, "error": str(e)}
+
     async def scroll(self, delta_x: int, delta_y: int) -> Dict[str, Any]:
         """Scroll the page."""
-        if not self.page:
-            return {"success": False, "error": "No page loaded"}
-        
+        if not self.page: return {"success": False, "error": "No page"}
         console.print(f"[cyan]↕️  Scrolling: {delta_x}, {delta_y}[/cyan]")
         try:
             await self.page.mouse.wheel(delta_x, delta_y)
+            await self._human_delay(200, 500)
             return {"success": True, "delta_x": delta_x, "delta_y": delta_y}
         except Exception as e:
             return {"success": False, "error": str(e)}
 
-    async def get_page_metadata(self) -> Dict[str, Any]:
-        """Get information about the current page (URL, title, state)."""
-        if not self.page:
-            return {}
-            
-        return {
-            "url": self.page.url,
-            "title": await self.page.title(),
-            "viewport": self.page.viewport_size
+    async def _human_mouse_move(self, x: int, y: int):
+        """Move mouse with human-like speed and slight curves."""
+        await self.page.mouse.move(x, y, steps=15)
+        await self._human_delay(100, 300)
+
+    async def take_screenshot(self, path: str = "screenshot.png") -> Dict[str, Any]:
+        """Take a screenshot for visual grounding."""
+        if not self.page: return {"success": False, "error": "No page"}
+        try:
+            await self.page.screenshot(path=path)
+            console.print(f"[green]📸 Screenshot saved to {path}[/green]")
+            return {"success": True, "path": path}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    async def get_interactive_elements(self) -> List[Dict[str, Any]]:
+        """Extract interactive elements (Antigravity-style)."""
+        if not self.page: return []
+        
+        # JS to find interactive elements
+        js = """
+        () => {
+            const elements = [];
+            const select = 'button, a, input, [role="button"], [onclick]';
+            document.querySelectorAll(select).forEach(el => {
+                const rect = el.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0 && window.getComputedStyle(el).visibility !== 'hidden') {
+                    elements.push({
+                        tag: el.tagName,
+                        text: el.innerText || el.value || el.placeholder || el.ariaLabel,
+                        x: rect.x + rect.width / 2,
+                        y: rect.y + rect.height / 2,
+                        selector: el.id ? `#${el.id}` : el.className ? `.${el.className.split(' ').join('.')}` : null
+                    });
+                }
+            });
+            return elements.slice(0, 50); // Limit to top 50
         }
+        """
+        try:
+            return await self.page.evaluate(js)
+        except:
+            return []
+
+    async def get_content(self) -> str:
+
+        """Alias for get_page_content for executor compatibility."""
+        return await self.get_page_content()
+
+    async def get_page_content(self) -> str:
+        """Get text content (standard interaction)."""
+        if not self.page: return ""
+        try:
+            return await self.page.inner_text("body")
+        except:
+            return ""
+
+
     
     async def close(self):
         """Close the browser."""

@@ -34,10 +34,19 @@ class ActionExecutor(Subsystem):
         # Summarise overall outcome
         success = all(r["result"].get("success", False) for r in results)
         summary = "; ".join(r["result"].get("detail", "") for r in results if r["result"].get("detail"))
+        
+        # Propagate error_class if found
+        error_class = next((r["result"].get("error_class") for r in results if r["result"].get("error_class")), None)
+        
         return {
             "action_results": results,
-            "last_outcome": {"success": success, "details": summary or "Action completed."}
+            "last_outcome": {
+                "success": success, 
+                "details": summary or "Action completed.",
+                "error_class": error_class
+            }
         }
+
 
     # ------------------------------------------------------------------
     async def _dispatch(self, tool: str, action: str, param: Any,
@@ -57,17 +66,29 @@ class ActionExecutor(Subsystem):
                 return {"success": True, "detail": f"Unknown tool '{tool}' — skipped."}
             
             # Post-process for error classification
-            if not result.get("success"):
-                result["error_class"] = self._classify_error(result.get("detail", ""), result.get("content", ""))
+            # God-Tier Upgrade: Detect "soft" blocks (successfully loaded CAPTCHA pages)
+            err_code = self._classify_error(result.get("detail", ""), result.get("content", ""))
+            if err_code != "GENERIC_FAILURE" and err_code != "RESOURCE_NOT_FOUND":
+                if not result.get("success") or err_code == "BLOCKED_BY_WAF":
+                    result["success"] = False
+                    result["error_class"] = err_code
+            
             return result
+
         except Exception as e:
             return {"success": False, "detail": str(e), "error_class": "SYSTEM_EXCEPTION"}
 
     def _classify_error(self, detail: str, content: str = "") -> str:
         """Categorise the failure for the planner to pivot."""
         combined = (detail + " " + content).lower()
-        if any(x in combined for x in ["captcha", "security check", "unusual traffic", "challenge-response"]):
+        waf_keywords = [
+            "captcha", "security check", "unusual traffic", "challenge-response",
+            "challenge", "bot traffic", "verify that you are", "confirm you are",
+            "human user", "automated software"
+        ]
+        if any(x in combined for x in waf_keywords):
             return "BLOCKED_BY_WAF"
+
         if "timeout" in combined:
             return "TIMEOUT"
         if any(x in combined for x in ["not found", "404"]):
@@ -123,9 +144,32 @@ class ActionExecutor(Subsystem):
             return {"success": True, "detail": "No page loaded."}
         elif action == "search":
             res = await self.browser.search_web(param)
-            return {"success": True, "detail": f"Searched: {param}", "content": res.get("results_snippet", "")}
+            return {"success": res.get("success", False), "detail": f"Searched: {param}", "content": res.get("content", "")}
+        elif action == "navigate":
+            res = await self.browser.navigate(param)
+            return {"success": res.get("success", False), "detail": f"Navigated to {param}", "content": res.get("content", "")}
+
+
+        elif action == "scroll":
+            res = await self.browser.scroll(param.get("x", 0), param.get("y", 0))
+            return {"success": res["success"], "detail": f"Scrolled {param}"}
+        elif action == "click":
+            res = await self.browser.click(param)
+            return {"success": res["success"], "detail": f"Clicked {param}"}
+        elif action == "type":
+            res = await self.browser.type_text(param.get("selector"), param.get("text"))
+            return {"success": res["success"], "detail": f"Typed text into {param.get('selector')}"}
+        elif action == "screenshot":
+            path = param.get("path", "screenshot.png")
+            res = await self.browser.take_screenshot(path)
+            return {"success": res["success"], "detail": f"Screenshot saved to {path}"}
+        elif action == "get_elements":
+            elements = await self.browser.get_interactive_elements()
+            return {"success": True, "detail": f"Found {len(elements)} elements", "elements": elements}
 
         return {"success": True, "detail": f"Browser action '{action}' not implemented."}
+
+
 
     def _internal_tool(self, action: str, state: AgentState) -> Dict[str, Any]:
         if action == "set_rest_flag":
