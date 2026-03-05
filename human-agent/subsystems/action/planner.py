@@ -84,9 +84,24 @@ class ActionPlanner(Subsystem):
                     query_encoded = str(target).replace(' ', '+')
                     target = f"curl -s -L -A 'Mozilla/5.0' 'https://html.duckduckgo.com/html/?q={query_encoded}'"
 
+        # 🚨 AUTONOMOUS SELF-EVOLUTION (Phase 15 Self-Correction)
+        self_corr = getattr(state, "self_correction", {}) or {}
+        correction_steps = []
+        if self_corr.get("is_needed"):
+            suggestions = self_corr.get("suggestions", [])
+            for sug in suggestions:
+                if "terminal" in sug.lower() or "command" in sug.lower():
+                    correction_steps.append({"step": 0, "tool": "terminal", "action": "run_shell", "param": sug})
+                elif "page" in sug.lower() or "content" in sug.lower():
+                    correction_steps.append({"step": 0, "tool": "browser", "action": "get_elements", "param": None})
+                    correction_steps.append({"step": 0, "tool": "browser", "action": "screenshot", "param": "self_fix.png"})
 
         template = self._templates.get(action_type, self._templates["reflect"])
         plan = []
+        
+        # Add correction steps first
+        plan.extend(correction_steps)
+        
         for step in template:
             s = dict(step)
             if s["param_key"] is not None:
@@ -95,5 +110,10 @@ class ActionPlanner(Subsystem):
                 s["param"] = None
             plan.append(s)
 
+        # Re-index
+        for i, s in enumerate(plan):
+            s["step"] = i + 1
+
         return {"action_plan": plan, "plan_index": 0}
+
 

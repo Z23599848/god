@@ -48,6 +48,8 @@ from subsystems.decision.risk import RiskAssessor
 from subsystems.action.planner import ActionPlanner
 from subsystems.action.executor import ActionExecutor
 from subsystems.action.feedback import ActionFeedback
+from subsystems.action.self_check import SelfCorrection
+
 
 # Emotion Subsystems
 from subsystems.emotion.affect import AffectiveState
@@ -139,6 +141,8 @@ class HumanAgent:
             capabilities=self.capabilities,
             base_drives=self.base_drives
         )
+        self.self_correction = SelfCorrection()
+
         
         # Initialize Phase 8 Subsystems
         self.affective_state = AffectiveState()
@@ -194,7 +198,9 @@ class HumanAgent:
         graph.add_node("think", self._think)
         graph.add_node("decide", self._decide)
         graph.add_node("act", self._act)
+        graph.add_node("self_audit", self._self_audit)
         graph.add_node("learn", self._learn)
+
         graph.add_node("reflect", self._reflect)
         graph.add_node("regulate_emotions", self._regulate_emotions)
         graph.add_node("check_rest", self._check_rest)
@@ -209,7 +215,9 @@ class HumanAgent:
         graph.add_edge("allocate_attention", "think")
         graph.add_edge("think", "decide")
         graph.add_edge("decide", "act")
-        graph.add_edge("act", "learn")
+        graph.add_edge("act", "self_audit")
+        graph.add_edge("self_audit", "learn")
+
         graph.add_edge("learn", "reflect")
         graph.add_edge("reflect", "regulate_emotions")
         graph.add_edge("regulate_emotions", "check_rest")
@@ -496,7 +504,25 @@ Last Outcome: {state.get('last_outcome', {})}
 
         return state
     
+        return state
+    
+    async def _self_audit(self, state: dict) -> dict:
+        """Audit action results for logical errors (Phase 15)."""
+        console.print("[dim]🧐 Auditing action results...[/dim]")
+        
+        astate = AgentState(**{k: v for k, v in state.items() if k in AgentState.__dataclass_fields__})
+        audit_updates = await self.self_correction.process(astate)
+        
+        state["self_correction"] = audit_updates.get("self_correction", {})
+        
+        if state["self_correction"].get("is_needed"):
+            suggestions = state["self_correction"].get("suggestions", [])
+            console.print(f"  [bold yellow]⚠️  Self-Correction Suggestion:[/bold yellow] {suggestions[0] if suggestions else 'None'}")
+            
+        return state
+    
     async def _learn(self, state: dict) -> dict:
+
         """Convert action outcome into learning signal via ActionFeedback."""
         console.print("[dim]📚 Learning...[/dim]")
 

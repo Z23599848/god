@@ -65,9 +65,11 @@ class ConsciousWorkspace(Subsystem):
         1. **Situational Analysis:** Deconstruct the current environment. **CRITICAL: Prioritize User intent from History.**
         2. **Retrospective Check:** Did we try this before? Check "Active Memory Recall (Episodic)". What worked?
         3. **Instrumental Convergence:** Choose tools (Browser, Memory, Terminal). Use granular browser actions (click/type/screenshot) for complex sites.
-        4. **TRUTH-CHECKING & HALLUCINATION PREVENTION:** Compare your deductions against "Active Memory Recall (Semantic)". If your logic contradicts a known fact, you MUST pivot.
-        5. **Recursive Critique & Self-Correction:** Critique previous thoughts. Identify flaws or contradictions.
-        6. **Execution Blueprint:** Precise next-step logic.
+        4. **Pre-action Simulation (Foresight):** Mentally simulate the next step. What could go wrong? (e.g., "If I click this, a popup might appear"). Define a mitigation/Plan B.
+        5. **TRUTH-CHECKING & HALLUCINATION PREVENTION:** Compare your deductions against "Active Memory Recall (Semantic)". If your logic contradicts a known fact, you MUST pivot.
+        6. **Recursive Critique & Self-Correction:** Critique previous thoughts. Identify flaws or contradictions.
+        7. **Execution Blueprint:** Precise next-step logic.
+
 
 
         

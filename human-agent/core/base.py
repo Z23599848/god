@@ -93,7 +93,11 @@ class AgentState:
     last_screenshot: str = ""
     dom_elements: List[Dict[str, Any]] = field(default_factory=list)
     
+    # Self-Correction (Phase 15)
+    self_correction: Dict[str, Any] = field(default_factory=dict)
+    
     # Resources (Homeostasis)
+
 
     energy: float = 1.0  # Physical energy (affects ability to act)
     cognitive_load: float = 0.0  # Current mental effort (affects quality of reflection)
