@@ -24,19 +24,34 @@ class OptionEvaluator(Subsystem):
 
         scored = []
         for opt in options:
+            # Base score from priority
             score = opt.get("priority", 0.5)
 
-            # Penalise exploration if energy is critically low
-            if opt["type"] == "explore" and energy < 0.3:
-                score -= 0.4
+            # 🎯 MULTI-GOAL ALIGNMENT (Phase 17)
+            for goal in state.goals or []:
+                # Direct match bonus
+                if opt["type"] == goal["type"] and opt["target"] == goal.get("target"):
+                    score += 0.3
+                # Partial match (type only)
+                elif opt["type"] == goal["type"]:
+                    score += 0.1
 
-            # Bonus for rest if survival drive is high
-            if opt["type"] == "rest" and drives.get("survival", 0) > 0.7:
-                score += 0.3
+            # 🎭 EMOTIONAL MODULATION (Phase 8/17)
+            mood_mods = getattr(state, "mood_drive_mods", {}) or {}
+            if opt["type"] in ["explore", "research"]:
+                score += mood_mods.get("curiosity", 0)
+            elif opt["type"] == "rest":
+                score += mood_mods.get("survival", 0)
 
-            # Reflex actions always keep their original priority
-            if opt.get("source") == "reflex":
-                score = opt["priority"]
+            # 🔋 ENERGY CONSTRAINTS
+            if opt["type"] in ["explore", "research", "learn", "learn_doc"] and energy < 0.3:
+                score -= 0.3
+            elif opt["type"] == "rest" and energy < 0.2:
+                score += 0.5
+
+            # 🛡️ RISK MODIFIER
+            if getattr(state, "risk_level", "safe") == "dangerous" and "terminal" in opt["type"]:
+                score -= 0.2
 
             scored.append({**opt, "score": round(score, 4)})
 

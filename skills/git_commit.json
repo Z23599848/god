@@ -1,0 +1,14 @@
+[
+  {
+    "step": 1,
+    "tool": "terminal",
+    "action": "run_shell",
+    "param_key": null
+  },
+  {
+    "step": 2,
+    "tool": "browser",
+    "action": "navigate",
+    "param_key": "target"
+  }
+]

@@ -1,3 +1,4 @@
+import os
 from typing import Any, Dict, List
 from core.base import AgentState, Subsystem
 from rich.console import Console
@@ -75,6 +76,8 @@ class ActionExecutor(Subsystem):
                 result = await self._memory_tool(action, param, prior_results)
             elif tool == "llm":
                 result = await self._llm_tool(action, param, prior_results)
+            elif tool == "system":
+                result = await self._system_tool(action, param)
             else:
                 return {"success": True, "detail": f"Unknown tool '{tool}' — skipped."}
             
@@ -213,6 +216,50 @@ class ActionExecutor(Subsystem):
             )
             return {"success": True, "detail": "Stored in semantic memory."}
         return {"success": True, "detail": "Nothing to store."}
+
+    async def _system_tool(self, action: str, param: Dict[str, Any]) -> Dict[str, Any]:
+        """Recursive System Update: Modify own source code or system files."""
+        if action != "write_code":
+            return {"success": False, "detail": f"Unknown system action '{action}'"}
+        
+        path = param.get("path")
+        content = param.get("content")
+        
+        if not path or not content:
+            return {"success": False, "detail": "Missing path or content for write_code."}
+        
+        # Security Guard: Only allow modifications within the god project
+        abs_path = os.path.abspath(path)
+        if not abs_path.startswith("/home/oem/god"):
+             return {"success": False, "detail": "Permission Denied: Cannot modify files outside project root."}
+
+        import shutil
+        backup_path = f"{abs_path}.bak"
+        
+        try:
+            # 1. Backup
+            if os.path.exists(abs_path):
+                shutil.copy2(abs_path, backup_path)
+            
+            # 2. Write
+            with open(abs_path, "w") as f:
+                f.write(content)
+            
+            # 3. Validate (Syntax check)
+            import ast
+            try:
+                ast.parse(content)
+            except SyntaxError as e:
+                # 4. Rollback
+                if os.path.exists(backup_path):
+                    shutil.copy2(backup_path, abs_path)
+                return {"success": False, "detail": f"Syntax Error in generated code: {e}. Rollback triggered."}
+            
+            console.print(f"[bold yellow]⚙️  Recursive Update: {path} modified and validated.[/bold yellow]")
+            return {"success": True, "detail": f"File {path} updated and validated (backup created at {backup_path})."}
+            
+        except Exception as e:
+            return {"success": False, "detail": f"System update failed: {str(e)}"}
 
     async def _llm_tool(self, action: str, param: Any, prior: List) -> Dict[str, Any]:
         if self.llm is None:

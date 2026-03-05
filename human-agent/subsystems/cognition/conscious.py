@@ -46,6 +46,14 @@ class ConsciousWorkspace(Subsystem):
         ### Semantic (Facts):
         {[f.get('content') for f in relevant_facts] if relevant_facts else "No relevant facts found."}
         
+        ## Strategic Goal Stack (Multi-Objective)
+        {state.goals if state.goals else "No current objectives."}
+        
+        ## Internal Physiological State
+        - **Energy:** {state.energy:.2f} (affecting persistence)
+        - **Arousal:** {state.arousal:.2f} (affecting focus granularity)
+        - **Emotional Valence:** {getattr(state, 'emotional_state', {}).get('valence', 0.5):.2f} (affecting optimism/caution)
+        
         ## High-Fidelity Browser Vision (Antigravity Upgrade)
         - **Last Screenshot:** {state.last_screenshot or "None"}
         - **Interactive Elements (DOM):** {state.dom_elements[:15] if state.dom_elements else "None"}
@@ -60,15 +68,18 @@ class ConsciousWorkspace(Subsystem):
         - **DOM Analysis:** Use `get_elements` to find interactive buttons, links, and inputs.
         - **Human Interaction:** Use `click` and `type` with randomized jitter to bypass bot detection.
         - **Resilience:** If `search_web` returns generic results or a CAPTCHA, DO NOT REPEAT it. Use `get_elements` to identify the challenge and solve it or pivot to `terminal/curl`.
+        - **Recursive Self-Modification (Phase 18):** You now have the `system:write_code` capability. If you identify a structural flaw, a missing feature, or a bottleneck in your own `subsystems/`, you may propose a NEW code implementation to fix it.
         
-        **Chain-of-Thought Requirements:**
-        1. **Situational Analysis:** Deconstruct the current environment. **CRITICAL: Prioritize User intent from History.**
-        2. **Retrospective Check:** Did we try this before? Check "Active Memory Recall (Episodic)". What worked?
-        3. **Instrumental Convergence:** Choose tools (Browser, Memory, Terminal). Use granular browser actions (click/type/screenshot) for complex sites.
-        4. **Pre-action Simulation (Foresight):** Mentally simulate the next step. What could go wrong? (e.g., "If I click this, a popup might appear"). Define a mitigation/Plan B.
-        5. **TRUTH-CHECKING & HALLUCINATION PREVENTION:** Compare your deductions against "Active Memory Recall (Semantic)". If your logic contradicts a known fact, you MUST pivot.
-        6. **Recursive Critique & Self-Correction:** Critique previous thoughts. Identify flaws or contradictions.
-        7. **Execution Blueprint:** Precise next-step logic.
+        **Chain-of-Thought Requirements (Meta-Strategy Phase 17):**
+        1. **Multi-Goal Strategic Analysis:** Review the "Strategic Goal Stack". Are there dependencies? (e.g., Goal A must finish before Goal B). Can we multi-task?
+        2. **Physiological Trade-offs:** If **Energy** is low (< 0.3), prioritize low-resource "quick wins" or rest. If **Arousal** is high (> 0.8), focus on immediate high-stakes debugging. If arousal is low, perform deep research.
+        3. **Situational Analysis:** Deconstruct the environment. **CRITICAL: Prioritize User intent.**
+        4. **Retrospective Check:** Check "Active Memory Recall (Episodic)". What worked?
+        5. **Pre-action Simulation (Foresight):** Mentally simulate the next step for the TOP priority goal. Define a mitigation/Plan B.
+        6. **TRUTH-CHECKING:** Compare deductions against "Active Memory Recall (Semantic)". 
+        7. **Recursive Critique:** Critique your current prioritization logic.
+        8. **Self-Optimization Audit:** Check your own internal performance. Is a subsystem failing? Propose a `write_code` fix if necessary.
+        9. **Grand Strategy blueprint:** Define the next-step logic.
 
 
 

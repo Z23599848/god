@@ -1,3 +1,4 @@
+import os
 from typing import Any, Dict, List
 from core.base import AgentState, Subsystem
 
@@ -15,6 +16,8 @@ ACTION_CATALOGUE = {
     "click": "Interact with a specific element on the page.",
     "type": "Enter text into an input field.",
     "get_elements": "Extract interactive DOM elements from the current page.",
+    "learn_doc": "Synthesize a reusable skill from technical documentation or help output.",
+    "write_code": "Modify internal subsystem source code for optimization or bug fixing.",
 }
 
 
@@ -94,16 +97,27 @@ class OptionGenerator(Subsystem):
 
 
 
-        # 2. Goal-driven options
+        # 2. Goal-driven options (Multi-Objective Phase 17)
         for goal in goals:
             gtype = goal.get("type", "explore")
-            if gtype in ACTION_CATALOGUE:
-                options.append({
-                    "type": gtype,
-                    "target": goal.get("target"),
-                    "source": "goal",
-                    "priority": goal.get("priority", 0.5)
-                })
+            if gtype in ACTION_CATALOGUE or any(gtype in f for f in os.listdir("skills") if f.endswith(".json")):
+                priority = goal.get("priority", 0.5)
+                # Energy scaling: if energy is low, scale down non-essential goal priorities
+                if state.energy < 0.3 and not goal.get("essential", False):
+                    priority *= 0.5
+                
+                # Check for existing option to avoid duplicates, instead boost priority
+                existing = next((o for o in options if o["type"] == gtype and o["target"] == goal.get("target")), None)
+                if existing:
+                    existing["priority"] = min(1.0, existing["priority"] + 0.2)
+                    existing["source"] = "synergy"
+                else:
+                    options.append({
+                        "type": gtype,
+                        "target": goal.get("target"),
+                        "source": "goal",
+                        "priority": priority
+                    })
 
         # 3. Drive-driven options (if nothing urgent from above)
         if not options:
@@ -148,6 +162,46 @@ class OptionGenerator(Subsystem):
         # Suggest screenshot if we have a page but no vision yet
         if state.browser_state and not state.last_screenshot:
              options.insert(0, {"type": "screenshot", "target": "page.png", "source": "vision", "priority": 0.8})
+
+        # 🎓 AUTONOMOUS SKILL SUGGESTION (Phase 16)
+        text_input = state.sensory_input.get("text", "") if state.sensory_input else ""
+        if any(kw in text_input for kw in ["Usage:", "Options:", "SYNOPSIS", "DESCRIPTION", "--help", "man page"]):
+            options.insert(0, {
+                "type": "learn_doc",
+                "target": text_input,
+                "source": "skill_synthesis",
+                "priority": 0.9
+            })
+
+        # Check for learned skills
+        skills_dir = "skills"
+        if os.path.exists(skills_dir):
+            for skill_file in os.listdir(skills_dir):
+                if skill_file.endswith(".json"):
+                    skill_name = skill_file[:-5]
+                    # If skill name matches keywords in goal or NLU, boost it
+                    boost = 0.0
+                    if any(kw in str(goals).lower() for kw in skill_name.split("_")):
+                        options.append({
+                        "type": skill_name,
+                        "target": state.best_option.get("target") if state.best_option else None,
+                        "source": "learned_skill",
+                        "priority": 0.3 + boost
+                    })
+
+        # 🔧 RECURSIVE SELF-MODIFICATION (Phase 18)
+        thought = state.conscious_thoughts.lower()
+        if any(kw in thought for kw in ["found a bug", "optimization", "bottleneck", "flaw in my source", "rewrite subsystem"]):
+            import re
+            # Extract potential path from reasoning if mentioned
+            path_match = re.search(r"(?:(?:human-agent/)?subsystems/[\w/]+\.py)", thought)
+            target_path = path_match.group(0) if path_match else "human-agent/subsystems/action/executor.py"
+            options.insert(0, {
+                "type": "write_code",
+                "target": {"path": target_path, "content": "NEW_CODE_HERE"},
+                "source": "recursive_update",
+                "priority": 0.95
+            })
 
         return {"candidate_options": options}
 

@@ -1,3 +1,5 @@
+import json
+import os
 from typing import Any, Dict, List
 from core.base import AgentState, Subsystem
 from rich.console import Console
@@ -60,7 +62,15 @@ class ActionPlanner(Subsystem):
             "get_elements": [
                 {"step": 1, "tool": "browser", "action": "get_elements", "param_key": None},
             ],
+            "learn_doc": [
+                {"step": 1, "tool": "llm", "action": "summarise", "param_key": "target"}, # Used to identify the tool
+                {"step": 2, "tool": "internal", "action": "reflect", "param_key": None}, # Placeholder for skill synthesis
+            ]
         }
+        self.skills_dir = "/home/oem/god/skills"
+        if not os.path.exists(self.skills_dir):
+            os.makedirs(self.skills_dir)
+
 
 
     async def process(self, state: AgentState) -> Dict[str, Any]:
@@ -108,7 +118,64 @@ class ActionPlanner(Subsystem):
              resp = await self.llm.ainvoke(f"Translate this natural language request into a single bash command: {target}. Return ONLY the command.")
              target = resp.content.strip().strip('`').strip('bash').strip()
 
+        # 🧠 DYNAMIC SKILL LOADING (Phase 16)
+        if action_type not in self._templates:
+            skill_path = os.path.join(self.skills_dir, f"{action_type}.json")
+            if os.path.exists(skill_path):
+                try:
+                    with open(skill_path, "r") as f:
+                        self._templates[action_type] = json.load(f)
+                    console.print(f"[bold green]🧠 Loaded autonomous skill: {action_type}[/bold green]")
+                except Exception as e:
+                    console.print(f"[bold red]❌ Failed to load skill {action_type}: {e}[/bold red]")
+
+        # 🛠️ AUTONOMOUS SKILL SYNTHESIS (Phase 16)
+        if action_type == "learn_doc" and self.llm and target:
+            console.print("[bold cyan]🎓 Synthesizing new skill from documentation...[/bold cyan]")
+            prompt = f"""
+            Analyze this documentation and extract a reusable 'Action Template' for the agent.
+            Documentation: {target}
+            
+            Return a JSON object with two fields:
+            1. "name": A concise snake_case name for this action (e.g., 'git_commit').
+            2. "steps": A list of steps, where each step has:
+               - "step": integer
+               - "tool": "browser", "terminal", "llm", or "memory"
+               - "action": the specific tool function (e.g., 'run_shell', 'navigate')
+               - "param_key": "target" if the user input should be passed here, else null.
+            
+            Return ONLY the raw JSON.
+            """
+            try:
+                resp = await self.llm.ainvoke(prompt)
+                content = resp.content
+                
+                # Robust JSON extraction
+                import re
+                json_match = re.search(r"\{.*\}", content, re.DOTALL)
+                if not json_match:
+                    raise ValueError(f"No JSON found in response.")
+                
+                skill_data = json.loads(json_match.group(0))
+                skill_name = skill_data.get("name", "unknown_skill")
+                steps = skill_data.get("steps", [])
+                
+                # Save to disk for future turns
+                save_path = os.path.join(self.skills_dir, f"{skill_name}.json")
+                with open(save_path, "w") as f:
+                    json.dump(steps, f, indent=2)
+                
+                self._templates[skill_name] = steps
+                console.print(f"[bold green]✅ Skill '{skill_name}' synthesized and stored.[/bold green]")
+                
+                # Redirect current decision to the new skill
+                action_type = skill_name
+                target = None 
+            except Exception as e:
+                console.print(f"[bold red]❌ Skill synthesis failed: {e}[/bold red]")
+
         template = self._templates.get(action_type, self._templates["reflect"])
+
         plan = []
         
         # Add correction steps first
