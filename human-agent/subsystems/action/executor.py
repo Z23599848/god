@@ -130,13 +130,15 @@ class ActionExecutor(Subsystem):
             stdout, stderr = await process.communicate()
             
             output = stdout.decode().strip() or stderr.decode().strip()
-            success = process.returncode == 0
-            
+        
+            detail = f"Ran command: {command}"
+            if len(output) > 0 and len(output) < 100:
+                detail = output
+
             return {
-                "success": success,
-                "detail": output[:500] if output else "Command executed with no output.",
-                "content": output,
-                "exit_code": process.returncode
+                "success": process.returncode == 0,
+                "detail": detail,
+                "content": output[:3000]
             }
         except Exception as e:
             return {"success": False, "detail": f"Terminal error: {str(e)}"}

@@ -28,12 +28,15 @@ class SelfCorrection(Subsystem):
                 correction_needed = True
                 suggestions.append("The page content is empty. Try using 'get_elements' or a different URL.")
             
-            # Pattern: Terminal Permission Issues
-            if "permission denied" in detail or "command not found" in detail:
-                 correction_needed = True
-                 suggestions.append("Terminal error detected. Try a different command or check environment.")
+            # Pattern: Silent Terminal Failure (Success exit but no effect)
+            if "terminal" in res.get("tool", ""):
+                 # If the goal involved 'compress' or 'audit' but output is empty/zero
+                 if not detail or detail == "0":
+                     correction_needed = True
+                     suggestions.append("Terminal command appeared to have no effect. Verify the file paths or check if the command syntax (e.g. gzip) actually modifies the files.")
 
         if correction_needed:
+
             return {
                 "self_correction": {
                     "is_needed": True,
