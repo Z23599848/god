@@ -130,7 +130,8 @@ class HumanAgent:
         self.risk_assessor = RiskAssessor()
         
         # Initialize Phase 7 Subsystems
-        self.action_planner = ActionPlanner()
+        self.action_planner = ActionPlanner(llm=self.llm)
+
         self.action_executor = ActionExecutor(
             browser=self.browser,
             working_memory=self.working_memory,

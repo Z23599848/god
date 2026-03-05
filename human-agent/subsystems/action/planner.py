@@ -12,8 +12,9 @@ class ActionPlanner(Subsystem):
     For complex actions (explore → extract → summarise) it produces a multi-step plan.
     """
 
-    def __init__(self, name: str = "Action Planner"):
+    def __init__(self, name: str = "Action Planner", llm: Any = None):
         super().__init__(name)
+        self.llm = llm
         # Expansion templates: decision type → list of step dicts
         self._templates: Dict[str, List[Dict[str, Any]]] = {
             "explore": [
@@ -61,6 +62,7 @@ class ActionPlanner(Subsystem):
             ],
         }
 
+
     async def process(self, state: AgentState) -> Dict[str, Any]:
         decision = state.best_option or {"type": "reflect", "target": None}
         action_type = decision.get("type", "reflect")
@@ -90,11 +92,21 @@ class ActionPlanner(Subsystem):
         if self_corr.get("is_needed"):
             suggestions = self_corr.get("suggestions", [])
             for sug in suggestions:
+                cmd = sug
+                if self.llm and len(str(sug).split()) > 3:
+                    resp = await self.llm.ainvoke(f"Translate this natural language fix into a single bash command: {sug}. Return ONLY the command.")
+                    cmd = resp.content.strip().strip('`').strip('bash').strip()
+
                 if "terminal" in sug.lower() or "command" in sug.lower():
-                    correction_steps.append({"step": 0, "tool": "terminal", "action": "run_shell", "param": sug})
+                    correction_steps.append({"step": 0, "tool": "terminal", "action": "run_shell", "param": cmd})
                 elif "page" in sug.lower() or "content" in sug.lower():
                     correction_steps.append({"step": 0, "tool": "browser", "action": "get_elements", "param": None})
                     correction_steps.append({"step": 0, "tool": "browser", "action": "screenshot", "param": "self_fix.png"})
+
+        # Translate natural language target into command if needed
+        if action_type in ["research", "terminal"] and self.llm and len(str(target).split()) > 3:
+             resp = await self.llm.ainvoke(f"Translate this natural language request into a single bash command: {target}. Return ONLY the command.")
+             target = resp.content.strip().strip('`').strip('bash').strip()
 
         template = self._templates.get(action_type, self._templates["reflect"])
         plan = []
@@ -109,6 +121,7 @@ class ActionPlanner(Subsystem):
             else:
                 s["param"] = None
             plan.append(s)
+
 
         # Re-index
         for i, s in enumerate(plan):

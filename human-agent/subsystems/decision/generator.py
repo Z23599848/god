@@ -58,10 +58,10 @@ class OptionGenerator(Subsystem):
             entities = nlu.get("entities", [])
             raw = nlu.get("raw_excerpt", "").lower()
             
-            # Specific trigger for terminal if shell keywords present
-            if any(kw in raw for kw in ["curl", "ls ", "grep", "cat ", "mkdir", "rm ", "chmod"]):
+            # Specific trigger for terminal/research if shell/benchmark keywords present
+            if any(kw in raw for kw in ["curl", "ls ", "grep", "cat ", "mkdir", "rm ", "chmod", "audit", "compress", "find"]):
                  options.append({
-                    "type": "terminal", 
+                    "type": "research", 
                     "target": nlu.get("raw_excerpt", ""), 
                     "source": "social", 
                     "priority": 1.0
@@ -116,10 +116,11 @@ class OptionGenerator(Subsystem):
                     "type": "explore",
                     "target": "https://en.wikipedia.org/wiki/Special:Random",
                     "source": "drive",
-                    "priority": drive_val
+                    "priority": drive_val * 0.3  # Lower curiosity priority
                 })
             else:
                 options.append({"type": "reflect", "target": None, "source": "drive", "priority": 0.4})
+
 
         # Sort by priority descending
         options.sort(key=lambda o: o["priority"], reverse=True)
