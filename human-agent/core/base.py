@@ -89,7 +89,12 @@ class AgentState:
     # Emotion
     emotional_state: Dict[str, float] = field(default_factory=dict)
     
+    # Vision & DOM (Antigravity Upgrade)
+    last_screenshot: str = ""
+    dom_elements: List[Dict[str, Any]] = field(default_factory=list)
+    
     # Resources (Homeostasis)
+
     energy: float = 1.0  # Physical energy (affects ability to act)
     cognitive_load: float = 0.0  # Current mental effort (affects quality of reflection)
     arousal: float = 0.5  # Calm to Excited

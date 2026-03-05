@@ -45,8 +45,13 @@ class ConsciousWorkspace(Subsystem):
         
         ### Semantic (Facts):
         {[f.get('content') for f in relevant_facts] if relevant_facts else "No relevant facts found."}
+        
+        ## High-Fidelity Browser Vision (Antigravity Upgrade)
+        - **Last Screenshot:** {state.last_screenshot or "None"}
+        - **Interactive Elements (DOM):** {state.dom_elements[:15] if state.dom_elements else "None"}
 
         ## Task: God-Tier Analytical Processing
+
         You are the high-level conscious reasoning engine of "god", a 10-phase cognitive architecture. 
         Your reasoning must be sharp, human-like, and limitless.
         

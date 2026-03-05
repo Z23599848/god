@@ -4,7 +4,8 @@ Uses Playwright for browser automation.
 """
 
 import asyncio
-from typing import Dict, Any, Optional
+import random
+from typing import Dict, Any, Optional, List
 from playwright.async_api import async_playwright, Browser, Page, BrowserContext
 from rich.console import Console
 
@@ -26,9 +27,9 @@ class BrowserAgent:
         self.page: Optional[Page] = None
         self._initialized = False
     
-    async def _human_delay(self, min_ms: int = 500, max_ms: int = 1500):
-        """Simulate human processing time."""
-        delay = (min_ms + (max_ms - min_ms) * (asyncio.get_event_loop().time() % 1)) / 1000
+    async def _human_delay(self, min_ms: int = 200, max_ms: int = 800):
+        """Simulate human processing time with real randomness."""
+        delay = random.uniform(min_ms, max_ms) / 1000.0
         await asyncio.sleep(delay)
 
     async def initialize(self):
@@ -104,10 +105,10 @@ class BrowserAgent:
         console.print(f"[cyan]⌨️  Human-typing into {selector}...[/cyan]")
         try:
             await self.page.click(selector)
-            await self._human_delay(100, 300)
-            # Type character-by-character with variance
+            await self._human_delay(50, 150)
+            # Type character-by-character with realistic variance
             for char in text:
-                await self.page.keyboard.type(char, delay=int(50 + 100 * (asyncio.get_event_loop().time() % 1)))
+                await self.page.keyboard.type(char, delay=random.randint(30, 120))
             
             return {"success": True, "text": text}
         except Exception as e:

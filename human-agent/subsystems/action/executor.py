@@ -38,6 +38,18 @@ class ActionExecutor(Subsystem):
         # Propagate error_class if found
         error_class = next((r["result"].get("error_class") for r in results if r["result"].get("error_class")), None)
         
+        # --- Antigravity-Level Telemetry Upgrade ---
+        # Automatically update vision/DOM if browser was used
+        if self.browser and self.browser._initialized and self.browser.page:
+            # 1. Update DOM elements
+            state.dom_elements = await self.browser.get_interactive_elements()
+            
+            # 2. Update screenshot (only on key navigations to save time)
+            if any(r["step"] for r in results if r["result"].get("success") and "Navigated" in r["result"].get("detail", "")):
+                shot_res = await self.browser.take_screenshot("last_action.png")
+                if shot_res["success"]:
+                    state.last_screenshot = shot_res["path"]
+
         return {
             "action_results": results,
             "last_outcome": {
@@ -46,6 +58,7 @@ class ActionExecutor(Subsystem):
                 "error_class": error_class
             }
         }
+
 
 
     # ------------------------------------------------------------------
@@ -140,14 +153,17 @@ class ActionExecutor(Subsystem):
         elif action == "get_content":
             if self.browser.page:
                 content = await self.browser.get_page_content()
-                return {"success": True, "detail": "Got page content.", "content": content[:500]}
+                return {"success": True, "detail": "Got page content.", "content": content[:3000]}
             return {"success": True, "detail": "No page loaded."}
         elif action == "search":
             res = await self.browser.search_web(param)
-            return {"success": res.get("success", False), "detail": f"Searched: {param}", "content": res.get("content", "")}
+            # Future Browser search_web calls navigate(), which returns 'content'
+            content = res.get("content") or res.get("results_snippet", "")
+            return {"success": res.get("success", False), "detail": f"Searched: {param}", "content": content}
         elif action == "navigate":
             res = await self.browser.navigate(param)
             return {"success": res.get("success", False), "detail": f"Navigated to {param}", "content": res.get("content", "")}
+
 
 
         elif action == "scroll":
@@ -199,18 +215,18 @@ class ActionExecutor(Subsystem):
     async def _llm_tool(self, action: str, param: Any, prior: List) -> Dict[str, Any]:
         if self.llm is None:
             return {"success": True, "detail": "LLM not available — skipped."}
-        content = ""
-        for r in reversed(prior):
-            if r["result"].get("content"):
-                content = r["result"]["content"]
-                break
+        
+        # Select the best (longest) content from prior steps
+        content_candidates = [r["result"].get("content", "") for r in prior if r["result"].get("content")]
+        content = max(content_candidates, key=len) if content_candidates else ""
+        
         if action == "summarise" and content:
             from langchain_core.messages import HumanMessage, SystemMessage
             resp = await self.llm.ainvoke([
-                SystemMessage(content="Summarise the following web content in 2-3 sentences."),
-                HumanMessage(content=content[:1000])
+                SystemMessage(content="Summarise the relevant details from the following content in 2-3 sentences. Focus on specific numbers, prices, or events."),
+                HumanMessage(content=content[:5000])
             ])
-            return {"success": True, "detail": resp.content.strip()[:300]}
+            return {"success": True, "detail": resp.content.strip()[:500]}
         elif action == "generate_plan":
             return {"success": True, "detail": f"Plan for '{param}' generated (placeholder)."}
         elif action == "compose_message":

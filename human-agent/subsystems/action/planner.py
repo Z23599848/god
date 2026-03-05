@@ -47,7 +47,18 @@ class ActionPlanner(Subsystem):
             "communicate": [
                 {"step": 1, "tool": "llm", "action": "compose_message", "param_key": "target"},
             ],
-
+            "click": [
+                {"step": 1, "tool": "browser", "action": "click", "param_key": "target"},
+            ],
+            "type": [
+                {"step": 1, "tool": "browser", "action": "type", "param_key": "target"},
+            ],
+            "screenshot": [
+                {"step": 1, "tool": "browser", "action": "screenshot", "param_key": "target"},
+            ],
+            "get_elements": [
+                {"step": 1, "tool": "browser", "action": "get_elements", "param_key": None},
+            ],
         }
 
     async def process(self, state: AgentState) -> Dict[str, Any]:
@@ -63,9 +74,16 @@ class ActionPlanner(Subsystem):
         if error_class == "BLOCKED_BY_WAF" and action_type in ["learn", "explore"]:
             console.print("[bold yellow]🛡️  Bot block detected. Pivoting to terminal strategy (VDT-03 Resilience).[/bold yellow]")
             action_type = "research"
-            # We attempt to use curl as a target if it's not already
-            if target and "http" in str(target) and "curl" not in str(target):
-                target = f"curl -A 'Mozilla/5.0' -L {target}"
+            
+            # Smart URL/Search formatting for curl fallback
+            if target:
+                if "http" in str(target):
+                    target = f"curl -s -L -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36' '{target}'"
+                else:
+                    # It's a search query, use DDG Lite
+                    query_encoded = str(target).replace(' ', '+')
+                    target = f"curl -s -L -A 'Mozilla/5.0' 'https://html.duckduckgo.com/html/?q={query_encoded}'"
+
 
         template = self._templates.get(action_type, self._templates["reflect"])
         plan = []

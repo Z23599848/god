@@ -11,7 +11,12 @@ ACTION_CATALOGUE = {
     "communicate": "Compose and send a message or report.",
     "terminal": "Execute a shell command for direct system access.",
     "research": "Use terminal tools (like curl) to gather information.",
+    "screenshot": "Take a visual snapshot of the current page.",
+    "click": "Interact with a specific element on the page.",
+    "type": "Enter text into an input field.",
+    "get_elements": "Extract interactive DOM elements from the current page.",
 }
+
 
 
 
@@ -119,4 +124,29 @@ class OptionGenerator(Subsystem):
         # Sort by priority descending
         options.sort(key=lambda o: o["priority"], reverse=True)
 
+        # 4. Antigravity Interactive Options (Phase 13.2)
+        # If we have a live page and DOM elements, offer direct interaction
+        if state.dom_elements:
+            for el in state.dom_elements[:5]: # Top 5 elements
+                label = el.get("text", "") or el.get("tag", "")
+                if el.get("tag") in ["BUTTON", "A"]:
+                    options.insert(0, {
+                        "type": "click", 
+                        "target": el.get("selector") or f"text={label}", 
+                        "source": "antigravity", 
+                        "priority": 0.95
+                    })
+                elif el.get("tag") == "INPUT":
+                    options.insert(0, {
+                        "type": "type",
+                        "target": {"selector": el.get("selector"), "text": "value"},
+                        "source": "antigravity",
+                        "priority": 0.9
+                    })
+
+        # Suggest screenshot if we have a page but no vision yet
+        if state.browser_state and not state.last_screenshot:
+             options.insert(0, {"type": "screenshot", "target": "page.png", "source": "vision", "priority": 0.8})
+
         return {"candidate_options": options}
+
