@@ -28,12 +28,14 @@ class SelfCorrection(Subsystem):
                 correction_needed = True
                 suggestions.append("The page content is empty. Try using 'get_elements' or a different URL.")
             
-            # Pattern: Silent Terminal Failure (Success exit but no effect)
+            # Pattern: Silent Terminal Failure or Syntax Error
             if "terminal" in res.get("tool", ""):
-                 # If the goal involved 'compress' or 'audit' but output is empty/zero
-                 if not detail or detail == "0":
+                 # If the goal involved 'compress' or 'audit' but output is empty/zero OR contains common error strings
+                 error_keywords = ["must precede", "invalid option", "not found", "permission denied", "syntax error"]
+                 if not detail or detail == "0" or any(kw in detail.lower() for kw in error_keywords):
                      correction_needed = True
-                     suggestions.append("Terminal command appeared to have no effect. Verify the file paths or check if the command syntax (e.g. gzip) actually modifies the files.")
+                     suggestions.append(f"Terminal error or zero-effect detected: '{detail}'. Re-generate the command with correct bash syntax.")
+
 
         if correction_needed:
 
