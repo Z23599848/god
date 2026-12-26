@@ -79,6 +79,7 @@ async def test_predictive_processing():
     updates3 = await predictor.process(state3)
     assert updates3["prediction_error"] == 0.8 # High error
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_phase4_agent_integration():
     """Test the agent loop with Phase 4 perception subsystems."""

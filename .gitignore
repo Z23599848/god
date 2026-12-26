@@ -1,0 +1,62 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+
+# Testing & linting caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Packaging / build artifacts
+build/
+dist/
+*.egg-info/
+*.egg
+downloads/
+eggs/
+.eggs/
+parts/
+sdist/
+var/
+wheels/
+
+# Runtime & generated data (note: existing tracked data/chromadb/ is preserved;
+# future untracked runtime DBs and checkpoints are ignored)
+data/chromadb/
+data/checkpoints/
+human-agent/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs & temporary screenshots/backups
+*.log
+*.bak
+agent_browsing.png
+last_action.png
+self_fix.png
+
+# Editor & OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

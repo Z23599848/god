@@ -71,11 +71,14 @@ async def test_dialogue_topic_shift():
 
 @pytest.mark.asyncio
 async def test_phase9_agent_integration():
+    pytest.importorskip("chromadb", reason="chromadb not installed in offline environment")
     agent = HumanAgent()
     mock_llm = AsyncMock()
     mock_llm.ainvoke.return_value = AsyncMock(content="Reflecting on recent actions.")
     agent.conscious_workspace.llm = mock_llm
     agent.nlg.llm = mock_llm
+    agent.action_planner.llm = mock_llm
+    agent.action_executor.llm = mock_llm
 
     state = {
         "iteration": 0,

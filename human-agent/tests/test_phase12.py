@@ -4,6 +4,7 @@ from core.agent import HumanAgent
 from core.base import AgentState
 from langchain_core.messages import HumanMessage
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_message_persistence_awareness():
     """Verify that the agent stays focused on a command from message history even if sensory input is empty."""
@@ -31,6 +32,7 @@ async def test_message_persistence_awareness():
     assert "Iran" in thoughts or "research" in thoughts
     assert "Communication History" in thoughts
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_reasoning_depth_multi_turn():
     """Verify reasoning quality in a multi-turn scenario."""

@@ -5,6 +5,7 @@ from core.base import AgentState
 from langchain_core.messages import HumanMessage
 import os
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_vdt_02_audit_and_compress():
     """Verify Stage 3: System Audit, Compression, and Memory Recording."""

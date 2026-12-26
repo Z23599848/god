@@ -80,10 +80,13 @@ async def test_feedback_success_satisfies_curiosity():
 @pytest.mark.asyncio
 async def test_phase7_agent_integration():
     """Full agent loop runs cleanly with Phase 7 subsystems."""
+    pytest.importorskip("chromadb", reason="chromadb not installed in offline environment")
     agent = HumanAgent()
     mock_llm = AsyncMock()
     mock_llm.ainvoke.return_value = AsyncMock(content="Planning next step.")
     agent.conscious_workspace.llm = mock_llm
+    agent.nlg.llm = mock_llm
+    agent.action_planner.llm = mock_llm
     agent.action_executor.llm = mock_llm
 
     state = {

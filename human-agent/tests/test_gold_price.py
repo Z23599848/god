@@ -4,6 +4,7 @@ from core.agent import HumanAgent
 from core.base import AgentState
 from langchain_core.messages import HumanMessage
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_gold_price_parsing_logic():
     """Verify that the agent pivots to terminal if blocked while searching for gold price."""

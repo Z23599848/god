@@ -1,9 +1,12 @@
 import os
-from typing import Any, Dict, List
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 from core.base import AgentState, Subsystem
 from rich.console import Console
 
 console = Console()
+
+DEFAULT_PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
 class ActionExecutor(Subsystem):
@@ -14,12 +17,13 @@ class ActionExecutor(Subsystem):
     """
 
     def __init__(self, browser=None, working_memory=None, semantic_memory=None, llm=None,
-                 name: str = "Action Executor"):
+                 name: str = "Action Executor", project_root: Optional[Path | str] = None):
         super().__init__(name)
         self.browser = browser
         self.working_memory = working_memory
         self.semantic_memory = semantic_memory
         self.llm = llm
+        self.project_root = Path(project_root).resolve() if project_root is not None else DEFAULT_PROJECT_ROOT
 
     async def process(self, state: AgentState) -> Dict[str, Any]:
         plan: List[Dict[str, Any]] = getattr(state, "action_plan", []) or []
@@ -165,12 +169,6 @@ class ActionExecutor(Subsystem):
             # Future Browser search_web calls navigate(), which returns 'content'
             content = res.get("content") or res.get("results_snippet", "")
             return {"success": res.get("success", False), "detail": f"Searched: {param}", "content": content}
-        elif action == "navigate":
-            res = await self.browser.navigate(param)
-            return {"success": res.get("success", False), "detail": f"Navigated to {param}", "content": res.get("content", "")}
-
-
-
         elif action == "scroll":
             res = await self.browser.scroll(param.get("x", 0), param.get("y", 0))
             return {"success": res["success"], "detail": f"Scrolled {param}"}
@@ -228,21 +226,22 @@ class ActionExecutor(Subsystem):
         if not path or not content:
             return {"success": False, "detail": "Missing path or content for write_code."}
         
-        # Security Guard: Only allow modifications within the god project
-        abs_path = os.path.abspath(path)
-        if not abs_path.startswith("/home/oem/god"):
-             return {"success": False, "detail": "Permission Denied: Cannot modify files outside project root."}
+        # Security Guard: Only allow modifications within the project root
+        raw_path = Path(path)
+        abs_path = (raw_path if raw_path.is_absolute() else self.project_root / raw_path).resolve()
+        if not abs_path.is_relative_to(self.project_root):
+            return {"success": False, "detail": "Permission Denied: Cannot modify files outside project root."}
 
         import shutil
         backup_path = f"{abs_path}.bak"
         
         try:
             # 1. Backup
-            if os.path.exists(abs_path):
+            if abs_path.exists():
                 shutil.copy2(abs_path, backup_path)
             
             # 2. Write
-            with open(abs_path, "w") as f:
+            with open(abs_path, "w", encoding="utf-8") as f:
                 f.write(content)
             
             # 3. Validate (Syntax check)

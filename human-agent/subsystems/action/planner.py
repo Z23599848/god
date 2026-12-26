@@ -1,10 +1,13 @@
 import json
 import os
-from typing import Any, Dict, List
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 from core.base import AgentState, Subsystem
 from rich.console import Console
 
 console = Console()
+
+DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[3] / "skills"
 
 
 class ActionPlanner(Subsystem):
@@ -14,7 +17,12 @@ class ActionPlanner(Subsystem):
     For complex actions (explore → extract → summarise) it produces a multi-step plan.
     """
 
-    def __init__(self, name: str = "Action Planner", llm: Any = None):
+    def __init__(
+        self,
+        name: str = "Action Planner",
+        llm: Any = None,
+        skills_dir: Optional[Path | str] = None,
+    ):
         super().__init__(name)
         self.llm = llm
         # Expansion templates: decision type → list of step dicts
@@ -67,9 +75,8 @@ class ActionPlanner(Subsystem):
                 {"step": 2, "tool": "internal", "action": "reflect", "param_key": None}, # Placeholder for skill synthesis
             ]
         }
-        self.skills_dir = "/home/oem/god/skills"
-        if not os.path.exists(self.skills_dir):
-            os.makedirs(self.skills_dir)
+        self.skills_dir = str(Path(skills_dir) if skills_dir is not None else DEFAULT_SKILLS_DIR)
+        os.makedirs(self.skills_dir, exist_ok=True)
 
 
 
@@ -114,7 +121,7 @@ class ActionPlanner(Subsystem):
                     correction_steps.append({"step": 0, "tool": "browser", "action": "screenshot", "param": "self_fix.png"})
 
         # Translate natural language target into command if needed
-        if action_type in ["research", "terminal"] and self.llm and len(str(target).split()) > 3:
+        if action_type in ["research", "terminal"] and self.llm and target and len(str(target).split()) > 3:
              resp = await self.llm.ainvoke(f"Translate this natural language request into a single bash command: {target}. Return ONLY the command.")
              target = resp.content.strip().strip('`').strip('bash').strip()
 

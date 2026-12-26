@@ -48,6 +48,7 @@ async def test_base_drives():
     assert new_drives["survival"] > 0.8
     assert any(g["type"] == "rest" for g in new_goals)
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_phase3_agent_integration():
     """Test agent loop executes without crashing with Phase 3 components."""

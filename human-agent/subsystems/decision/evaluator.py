@@ -46,7 +46,7 @@ class OptionEvaluator(Subsystem):
             # 🔋 ENERGY CONSTRAINTS
             if opt["type"] in ["explore", "research", "learn", "learn_doc"] and energy < 0.3:
                 score -= 0.3
-            elif opt["type"] == "rest" and energy < 0.2:
+            elif opt["type"] == "rest" and energy <= 0.2:
                 score += 0.5
 
             # 🛡️ RISK MODIFIER

@@ -1,6 +1,9 @@
 import os
-from typing import Any, Dict, List
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 from core.base import AgentState, Subsystem
+
+DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[3] / "skills"
 
 # Available action types and their descriptions
 ACTION_CATALOGUE = {
@@ -29,8 +32,9 @@ class OptionGenerator(Subsystem):
     given its current goals, drives, attention focus, and available tools.
     """
 
-    def __init__(self, name: str = "Option Generator"):
+    def __init__(self, name: str = "Option Generator", skills_dir: Optional[Path | str] = None):
         super().__init__(name)
+        self.skills_dir = str(Path(skills_dir) if skills_dir is not None else DEFAULT_SKILLS_DIR)
 
     async def process(self, state: AgentState) -> Dict[str, Any]:
         """Return a ranked list of candidate action dicts."""
@@ -98,12 +102,17 @@ class OptionGenerator(Subsystem):
 
 
         # 2. Goal-driven options (Multi-Objective Phase 17)
+        skill_files = (
+            [f for f in os.listdir(self.skills_dir) if f.endswith(".json")]
+            if os.path.exists(self.skills_dir)
+            else []
+        )
         for goal in goals:
             gtype = goal.get("type", "explore")
-            if gtype in ACTION_CATALOGUE or any(gtype in f for f in os.listdir("skills") if f.endswith(".json")):
+            if gtype in ACTION_CATALOGUE or any(gtype in f for f in skill_files):
                 priority = goal.get("priority", 0.5)
-                # Energy scaling: if energy is low, scale down non-essential goal priorities
-                if state.energy < 0.3 and not goal.get("essential", False):
+                # Energy scaling: if energy is low, scale down non-essential, non-rest goal priorities
+                if state.energy < 0.3 and gtype != "rest" and not goal.get("essential", False):
                     priority *= 0.5
                 
                 # Check for existing option to avoid duplicates, instead boost priority
@@ -174,15 +183,13 @@ class OptionGenerator(Subsystem):
             })
 
         # Check for learned skills
-        skills_dir = "skills"
-        if os.path.exists(skills_dir):
-            for skill_file in os.listdir(skills_dir):
-                if skill_file.endswith(".json"):
-                    skill_name = skill_file[:-5]
-                    # If skill name matches keywords in goal or NLU, boost it
-                    boost = 0.0
-                    if any(kw in str(goals).lower() for kw in skill_name.split("_")):
-                        options.append({
+        if os.path.exists(self.skills_dir):
+            for skill_file in skill_files:
+                skill_name = skill_file[:-5]
+                # If skill name matches keywords in goal or NLU, boost it
+                boost = 0.0
+                if any(kw in str(goals).lower() for kw in skill_name.split("_")):
+                    options.append({
                         "type": skill_name,
                         "target": state.best_option.get("target") if state.best_option else None,
                         "source": "learned_skill",
@@ -190,7 +197,7 @@ class OptionGenerator(Subsystem):
                     })
 
         # 🔧 RECURSIVE SELF-MODIFICATION (Phase 18)
-        thought = state.conscious_thoughts.lower()
+        thought = (state.conscious_thoughts or "").lower()
         if any(kw in thought for kw in ["found a bug", "optimization", "bottleneck", "flaw in my source", "rewrite subsystem"]):
             import re
             # Extract potential path from reasoning if mentioned

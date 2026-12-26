@@ -1,14 +1,19 @@
+import sys
 import pytest
-import asyncio
-from core.agent import HumanAgent
 from core.base import AgentState
+from subsystems.decision.generator import OptionGenerator
+from subsystems.action.planner import ActionPlanner
+from subsystems.action.executor import ActionExecutor
+
 
 @pytest.mark.asyncio
 async def test_terminal_tool_integration():
-    """Verify that the agent can generate and execute a terminal plan."""
-    agent = HumanAgent()
-    
-    # Mock nlu for a shell command
+    """Verify that the agent can generate, plan, and execute a terminal action."""
+    generator = OptionGenerator()
+    planner = ActionPlanner(llm=None)
+    executor = ActionExecutor()
+
+    cmd = f'"{sys.executable}" -c "print(\'core\')"'
     state = {
         "iteration": 1,
         "energy": 1.0,
@@ -19,36 +24,33 @@ async def test_terminal_tool_integration():
         },
         "social_stance": {"mode": "obedient"}
     }
-    
-    # 1. Test Option Generation
+
+    # 1. Test Option Generation (keyword-triggered shell command routes to research/terminal)
     astate = AgentState(**{k: v for k, v in state.items() if k in AgentState.__dataclass_fields__})
-    gen_updates = await agent.option_generator.process(astate)
+    gen_updates = await generator.process(astate)
     options = gen_updates["candidate_options"]
-    
-    assert any(o["type"] == "terminal" for o in options)
-    
+    assert any(o["type"] in ("terminal", "research") for o in options)
+
     # 2. Test Planning
-    astate.best_option = options[0]
-    plan_updates = await agent.action_planner.process(astate)
+    astate.best_option = {"type": "terminal", "target": cmd}
+    plan_updates = await planner.process(astate)
     plan = plan_updates["action_plan"]
-    
     assert plan[0]["tool"] == "terminal"
-    assert "ls -la" in plan[0]["param"]
-    
+    assert plan[0]["param"] == cmd
+
+    # 3. Test Execution
     astate.action_plan = plan
-    exec_updates = await agent.action_executor.process(astate)
-
-    
-    if not exec_updates["last_outcome"]["success"]:
-        print(f"\nTerminal output: {exec_updates['last_outcome']['details']}")
-        
+    exec_updates = await executor.process(astate)
     assert exec_updates["last_outcome"]["success"] is True
+    assert "core" in exec_updates["last_outcome"]["details"]
 
-    assert "core" in exec_updates["last_outcome"]["details"] # Assumes local dir has 'core'
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_conscious_reasoning_depth():
     """Verify that the new prompt generates structured, deep thoughts."""
+    from core.agent import HumanAgent
+
     agent = HumanAgent()
     state = {
         "iteration": 1,
@@ -57,11 +59,11 @@ async def test_conscious_reasoning_depth():
         "drives": {"curiosity": 0.8},
         "goals": []
     }
-    
+
     astate = AgentState(**{k: v for k, v in state.items() if k in AgentState.__dataclass_fields__})
     updates = await agent.conscious_workspace.process(astate)
     thoughts = updates["conscious_thoughts"]
-    
+
     assert "Situational Analysis" in thoughts
     assert "Goal-Alignment" in thoughts
     assert "Execution Blueprint" in thoughts

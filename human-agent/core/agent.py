@@ -3,6 +3,7 @@ Main human-like agent implementation using LangGraph.
 This is the core cognitive loop that coordinates all subsystems.
 """
 
+import os
 from typing import Annotated, TypedDict
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import MemorySaver
@@ -90,9 +91,10 @@ class HumanAgent:
             base_url=self.config.llm.ollama_base_url,
             temperature=self.config.llm.temperature
         )
+        brave_path = "/usr/bin/brave-browser"
         self.browser = BrowserAgent(
             headless=True,
-            executable_path="/usr/bin/brave-browser"
+            executable_path=brave_path if os.path.exists(brave_path) else None
         )
         
         # Initialize Memory Subsystems
@@ -503,8 +505,6 @@ Last Outcome: {state.get('last_outcome', {})}
         status = "✓" if outcome.get("success") else "✗"
         console.print(f"  {status} Outcome: [green]{outcome.get('details', '')}[/green]")
 
-        return state
-    
         return state
     
     async def _self_audit(self, state: dict) -> dict:

@@ -74,10 +74,14 @@ async def test_mood_tracking():
 @pytest.mark.asyncio
 async def test_phase8_agent_integration():
     """Full agent loop with Phase 8 emotion subsystems."""
+    pytest.importorskip("chromadb", reason="chromadb not installed in offline environment")
     agent = HumanAgent()
     mock_llm = AsyncMock()
     mock_llm.ainvoke.return_value = AsyncMock(content="Feeling motivated.")
     agent.conscious_workspace.llm = mock_llm
+    agent.nlg.llm = mock_llm
+    agent.action_planner.llm = mock_llm
+    agent.action_executor.llm = mock_llm
 
     state = {
         "iteration": 0,
