@@ -1,4 +1,4 @@
-import chromadb
+import uuid
 from typing import Any, Dict, List, Optional
 from datetime import datetime
 from core.config import get_config
@@ -11,6 +11,7 @@ class LongTermMemory(MemoryInterface):
     """
     
     def __init__(self, collection_name: str = "long_term_memory"):
+        import chromadb
         self.config = get_config()
         self.client = chromadb.PersistentClient(path=str(self.config.memory.chromadb_path))
         
@@ -26,7 +27,7 @@ class LongTermMemory(MemoryInterface):
         text_content = data.get("content") or data.get("text") or str(data)
         
         # Generate a unique ID
-        item_id = f"mem_{datetime.now().timestamp()}"
+        item_id = f"mem_{datetime.now().timestamp()}_{uuid.uuid4().hex[:8]}"
         
         # Prepare metadata (ChromaDB requires primitives)
         meta = {}

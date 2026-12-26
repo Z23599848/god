@@ -3,11 +3,15 @@ Browser action subsystem - enables web browsing like Antigravity.
 Uses Playwright for browser automation.
 """
 
+from __future__ import annotations
+
 import asyncio
 import random
-from typing import Dict, Any, Optional, List
-from playwright.async_api import async_playwright, Browser, Page, BrowserContext
+from typing import Dict, Any, Optional, List, TYPE_CHECKING
 from rich.console import Console
+
+if TYPE_CHECKING:
+    from playwright.async_api import Browser, Page, BrowserContext
 
 console = Console()
 
@@ -37,6 +41,8 @@ class BrowserAgent:
         if self._initialized:
             return
         
+        from playwright.async_api import async_playwright
+
         console.print(f"[cyan]🌐 Starting Future Browser...[/cyan]")
         self.playwright = await async_playwright().start()
         

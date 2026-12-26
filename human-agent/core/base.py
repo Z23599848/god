@@ -27,7 +27,6 @@ class AgentState:
     abstracted_sensory_features: Dict[str, Any] = None
     perceptual_gestalt: Dict[str, Any] = None
     world_model: Dict[str, Any] = None
-    predictions: List[Dict[str, Any]] = None
     prediction_error: float = 0.0
     
     # Phase 5 Cognition
@@ -48,7 +47,6 @@ class AgentState:
     learning_signal: Dict[str, Any] = None
     
     # Phase 8 Emotions
-    emotional_state: Dict[str, Any] = None
     mood: Dict[str, Any] = None
     mood_drive_mods: Dict[str, float] = None
     

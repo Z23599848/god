@@ -66,13 +66,16 @@ async def test_conscious_workspace():
 @pytest.mark.asyncio
 async def test_phase5_agent_integration():
     """Test full integration in HumanAgent."""
+    pytest.importorskip("chromadb", reason="chromadb not installed in offline environment")
     agent = HumanAgent()
     
     # Provide a mock LLM so we don't need Ollama running just for the test
-    # (The ConsciousWorkspace will use the Mock LLM instead)
     mock_llm = AsyncMock()
     mock_llm.ainvoke.return_value = AsyncMock(content="Integration test thought.")
     agent.conscious_workspace.llm = mock_llm
+    agent.nlg.llm = mock_llm
+    agent.action_planner.llm = mock_llm
+    agent.action_executor.llm = mock_llm
     
     state = {
         "iteration": 0,

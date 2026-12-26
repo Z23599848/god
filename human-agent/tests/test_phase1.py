@@ -5,6 +5,7 @@ from rich.console import Console
 
 console = Console()
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_phase1_cognitive_loop():
     """

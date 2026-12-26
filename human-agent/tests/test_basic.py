@@ -17,12 +17,14 @@ def test_config_loading():
 
 def test_agent_creation():
     """Test agent can be instantiated."""
+    pytest.importorskip("chromadb", reason="chromadb not installed in offline environment")
     agent = HumanAgent()
     assert agent is not None
     assert agent.config is not None
     assert agent.graph is not None
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_agent_short_run():
     """Test agent can run for a few iterations."""

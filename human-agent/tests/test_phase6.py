@@ -74,10 +74,14 @@ async def test_risk_assessor_blocks_forbidden():
 @pytest.mark.asyncio
 async def test_phase6_agent_integration():
     """Full agent run with Phase 6 decision pipeline."""
+    pytest.importorskip("chromadb", reason="chromadb not installed in offline environment")
     agent = HumanAgent()
     mock_llm = AsyncMock()
     mock_llm.ainvoke.return_value = AsyncMock(content="Checking the web for info.")
     agent.conscious_workspace.llm = mock_llm
+    agent.nlg.llm = mock_llm
+    agent.action_planner.llm = mock_llm
+    agent.action_executor.llm = mock_llm
 
     state = {
         "iteration": 0,
